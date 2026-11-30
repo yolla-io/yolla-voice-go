@@ -47,6 +47,7 @@
     "pathItems": {
       "BalanceWebhook": {
         "post": {
+          "operationId": "receiveBalanceEvent",
           "parameters": [
             {
               "$ref": "#/components/parameters/WebhookTimestamp"
@@ -73,11 +74,12 @@
             }
           },
           "security": [],
-          "summary": "Webhook delivery"
+          "summary": "receiveBalanceEvent"
         }
       },
       "CallWebhook": {
         "post": {
+          "operationId": "receiveCallEvent",
           "parameters": [
             {
               "$ref": "#/components/parameters/WebhookTimestamp"
@@ -104,11 +106,12 @@
             }
           },
           "security": [],
-          "summary": "Webhook delivery"
+          "summary": "receiveCallEvent"
         }
       },
       "QualityWebhook": {
         "post": {
+          "operationId": "receiveQualityEvent",
           "parameters": [
             {
               "$ref": "#/components/parameters/WebhookTimestamp"
@@ -135,11 +138,12 @@
             }
           },
           "security": [],
-          "summary": "Webhook delivery"
+          "summary": "receiveQualityEvent"
         }
       },
       "TestWebhook": {
         "post": {
+          "operationId": "receiveTestEvent",
           "parameters": [
             {
               "$ref": "#/components/parameters/WebhookTimestamp"
@@ -166,12 +170,22 @@
             }
           },
           "security": [],
-          "summary": "Webhook delivery"
+          "summary": "receiveTestEvent"
         }
       }
     },
     "responses": {
       "Error": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Response"
+      },
+      "InternalError": {
         "content": {
           "application/json": {
             "schema": {
@@ -822,6 +836,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
           "503": {
             "$ref": "#/components/responses/Error"
           }
@@ -919,6 +936,15 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -969,6 +995,9 @@
             },
             "description": "Response"
           },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -983,6 +1012,9 @@
           },
           "422": {
             "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           },
           "503": {
             "$ref": "#/components/responses/Error"
@@ -1022,6 +1054,12 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -1070,6 +1108,9 @@
           },
           "404": {
             "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           },
           "503": {
             "$ref": "#/components/responses/Error"
@@ -1124,6 +1165,9 @@
           "409": {
             "$ref": "#/components/responses/Error"
           },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
           "503": {
             "$ref": "#/components/responses/Error"
           }
@@ -1177,6 +1221,9 @@
           "409": {
             "$ref": "#/components/responses/Error"
           },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
           "503": {
             "$ref": "#/components/responses/Error"
           }
@@ -1225,6 +1272,9 @@
           "422": {
             "$ref": "#/components/responses/Error"
           },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
           "503": {
             "$ref": "#/components/responses/Error"
           }
@@ -1248,10 +1298,12 @@
   ],
   "tags": [
     {
-      "name": "calls"
+      "name": "calls",
+      "x-displayName": "Calls"
     },
     {
-      "name": "account"
+      "name": "account",
+      "x-displayName": "Account"
     }
   ],
   "webhooks": {
