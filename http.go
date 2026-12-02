@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"mime"
@@ -17,7 +18,7 @@ import (
 
 const (
 	baseURL = "https://platform.yolla.io/api"
-	// maxBodySize caps the response body the SDK reads.
+	// maxBodySize caps the response body the SDK reads, unless a request sets its own cap.
 	maxBodySize = 1 << 20
 )
 
@@ -62,6 +63,8 @@ type request struct {
 	query  url.Values
 	body   any         // JSON-encoded when non-nil
 	header http.Header // extra headers, set after the defaults
+	// maxBody caps the decoded response body; 0 means maxBodySize.
+	maxBody int64
 }
 
 // attemptResult is the outcome of one attempt.
@@ -144,16 +147,25 @@ func (t *transport) attempt(ctx context.Context, req request, target string, bod
 		return t.failure(ctx, actx, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBodySize+1))
+	limit := req.maxBody
+	if limit <= 0 {
+		limit = maxBodySize
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return t.failure(ctx, actx, err)
 	}
 	r := attemptResult{status: resp.StatusCode}
+	// A conditional request answered with 304 has no body: the caller's copy is current.
+	if resp.StatusCode == http.StatusNotModified && hreq.Header.Get("If-None-Match") != "" {
+		r.err = ErrNotModified
+		return r
+	}
 	jsonBody := isJSON(resp.Header.Get("Content-Type"))
 
 	if resp.StatusCode >= 200 && resp.StatusCode <= 299 {
 		if out != nil {
-			r.err = decode(resp, data, jsonBody, out)
+			r.err = decode(resp, data, limit, jsonBody, out)
 		}
 		return r
 	}
@@ -186,12 +198,12 @@ func (t *transport) failure(ctx, actx context.Context, err error) attemptResult 
 	return attemptResult{err: &ConnectionError{Err: err}, retry: true}
 }
 
-// decode parses a 2xx body into out.
-func decode(resp *http.Response, data []byte, jsonBody bool, out any) error {
+// decode parses a 2xx body into out. limit is the body cap the attempt read with.
+func decode(resp *http.Response, data []byte, limit int64, jsonBody bool, out any) error {
 	var cause error
 	switch {
-	case len(data) > maxBodySize:
-		cause = errors.New("response body exceeds 1 MiB")
+	case int64(len(data)) > limit:
+		cause = fmt.Errorf("response body exceeds %d MiB", limit>>20)
 	case !jsonBody:
 		cause = errors.New("response is not JSON")
 	case len(data) == 0:

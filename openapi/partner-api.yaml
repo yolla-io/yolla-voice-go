@@ -1,4 +1,4 @@
-# Partner API contract, source version 0.1.0-draft, commit 3af5474, synced 2026-11-30. Do not edit; run make sync-contract.
+# Partner API contract, source version 0.1.0-draft, commit 72a467f, synced 2026-12-02. Do not edit; run make sync-contract.
 openapi: 3.1.0
 info:
   title: Yolla Voice Partner API
@@ -10,6 +10,8 @@ tags:
     x-displayName: Calls
   - name: account
     x-displayName: Account
+  - name: pricing
+    x-displayName: Pricing
 paths:
   /v1/calls:
     post:
@@ -40,6 +42,14 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429':
+          headers:
+            Retry-After:
+              schema: {type: integer}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+          description: Response
         '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/Error'}
       summary: createCall
@@ -189,6 +199,52 @@ paths:
         '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/Error'}
       summary: getNumberPrice
+  /v1/pricing:
+    get:
+      tags: [pricing]
+      operationId: getPricing
+      security: [{apiKey: []}]
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          headers:
+            ETag: {$ref: '#/components/headers/PricingETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceList'}
+          description: Response
+        '304':
+          headers:
+            ETag: {$ref: '#/components/headers/PricingETag'}
+          description: Response
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: getPricing
+  /v1/pricing/changes:
+    get:
+      tags: [pricing]
+      operationId: getPricingChanges
+      security: [{apiKey: []}]
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          headers:
+            ETag: {$ref: '#/components/headers/PricingETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceChanges'}
+          description: Response
+        '304':
+          headers:
+            ETag: {$ref: '#/components/headers/PricingETag'}
+          description: Response
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: getPricingChanges
 webhooks:
   call.initiated: {$ref: '#/components/pathItems/CallWebhook'}
   call.answered: {$ref: '#/components/pathItems/CallWebhook'}
@@ -200,6 +256,7 @@ webhooks:
   call.expired: {$ref: '#/components/pathItems/CallWebhook'}
   call.quality: {$ref: '#/components/pathItems/QualityWebhook'}
   balance.low: {$ref: '#/components/pathItems/BalanceWebhook'}
+  pricing.changed: {$ref: '#/components/pathItems/PricingWebhook'}
   webhook.test: {$ref: '#/components/pathItems/TestWebhook'}
 components:
   securitySchemes:
@@ -227,10 +284,18 @@ components:
       in: header
       required: true
       schema: {type: string}
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      schema: {type: string}
     WebhookDeliveryId:
       name: X-Voice-Delivery-Id
       in: header
       required: true
+      schema: {type: string}
+  headers:
+    PricingETag:
       schema: {type: string}
   responses:
     Error:
@@ -294,6 +359,21 @@ components:
         responses:
           '2XX': {description: Response}
         summary: receiveBalanceEvent
+    PricingWebhook:
+      post:
+        operationId: receivePricingEvent
+        security: []
+        parameters:
+          - $ref: '#/components/parameters/WebhookTimestamp'
+          - $ref: '#/components/parameters/WebhookSignature'
+          - $ref: '#/components/parameters/WebhookDeliveryId'
+        requestBody:
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PricingEvent'}
+        responses:
+          '2XX': {description: Response}
+        summary: receivePricingEvent
     TestWebhook:
       post:
         operationId: receiveTestEvent
@@ -434,6 +514,49 @@ components:
         number: {$ref: '#/components/schemas/Destination'}
         country: {type: string, pattern: '^[A-Z]{2}$'}
         rate: {$ref: '#/components/schemas/Rate'}
+    PricingVersion:
+      type: string
+      pattern: '^rv_[0-9A-HJKMNP-TV-Z]{26}$'
+    PricePoint:
+      type: object
+      required: [perMinute, firstIncrementSec, nextIncrementSec]
+      properties:
+        perMinute: {type: string, pattern: '^[0-9]+(\.[0-9]{1,6})?$'}
+        firstIncrementSec: {type: integer}
+        nextIncrementSec: {type: integer}
+    PriceListItem:
+      allOf:
+        - type: object
+          required: [prefix, description]
+          properties:
+            prefix: {type: string}
+            description: {type: string}
+        - {$ref: '#/components/schemas/PricePoint'}
+    PriceList:
+      type: object
+      required: [version, currency, items]
+      properties:
+        version: {$ref: '#/components/schemas/PricingVersion'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        items: {type: array, items: {$ref: '#/components/schemas/PriceListItem'}}
+    PriceChange:
+      type: object
+      required: [prefix, description, kind, direction, effectiveFrom, old, new]
+      properties:
+        prefix: {type: string}
+        description: {type: string}
+        kind: {type: string, enum: [price, added, removed]}
+        direction: {type: string, enum: [worse, better]}
+        effectiveFrom: {type: string, format: date-time}
+        old: {oneOf: [{$ref: '#/components/schemas/PricePoint'}, {type: 'null'}]}
+        new: {oneOf: [{$ref: '#/components/schemas/PricePoint'}, {type: 'null'}]}
+    PriceChanges:
+      type: object
+      required: [version, currency, items]
+      properties:
+        version: {$ref: '#/components/schemas/PricingVersion'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        items: {type: array, items: {$ref: '#/components/schemas/PriceChange'}}
     ErrorBody:
       type: object
       required: [code, message, requestId]
@@ -506,3 +629,15 @@ components:
           properties:
             type: {type: string, const: balance.low}
             data: {$ref: '#/components/schemas/Balance'}
+    PricingEvent:
+      allOf:
+        - {$ref: '#/components/schemas/EventEnvelope'}
+        - type: object
+          required: [type, data]
+          properties:
+            type: {type: string, const: pricing.changed}
+            data:
+              type: object
+              required: [version]
+              properties:
+                version: {$ref: '#/components/schemas/PricingVersion'}

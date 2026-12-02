@@ -18,11 +18,12 @@ const (
 	EventCallExpired    = "call.expired"
 	EventCallQuality    = "call.quality"
 	EventBalanceLow     = "balance.low"
+	EventPricingChanged = "pricing.changed"
 	EventWebhookTest    = "webhook.test"
 )
 
 // Event is a verified webhook event. Use a type switch on the concrete type: *CallEvent,
-// *QualityEvent, *BalanceEvent, *TestEvent, or *UnknownEvent for types this SDK version does not
+// *QualityEvent, *BalanceEvent, *PricingEvent, *TestEvent, or *UnknownEvent for types this SDK version does not
 // know yet.
 type Event interface {
 	ID() string
@@ -47,7 +48,8 @@ func (e *eventEnvelope) ID() string { return e.id }
 // Type returns the event type, such as EventCallCompleted.
 func (e *eventEnvelope) Type() string { return e.typ }
 
-// Seq returns the per-call sequence number (0 for webhook.test).
+// Seq returns the per-call sequence number (0 for events not about a call, such as webhook.test
+// and pricing.changed).
 func (e *eventEnvelope) Seq() int64 { return e.seq }
 
 // CreatedAt returns when the event was created.
@@ -130,6 +132,21 @@ type BalanceEvent struct {
 	Data Balance
 }
 
+// PricingData is the data of a pricing.changed event.
+type PricingData struct {
+	// Version is the new version of your prices. Compare it with the version you read, not with
+	// the previous event: events can arrive out of order.
+	Version PricingVersion `json:"version"`
+}
+
+// PricingEvent is a pricing.changed event: your price list or its upcoming changes changed. Read
+// them again with PricingService.GetPriceList and GetPriceChanges when Data.Version differs from
+// yours.
+type PricingEvent struct {
+	eventEnvelope
+	Data PricingData
+}
+
 // TestEvent is a webhook.test event, sent from the dashboard to check an endpoint.
 type TestEvent struct {
 	eventEnvelope
@@ -151,6 +168,9 @@ func (e QualityEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.even
 
 // MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
 func (e BalanceEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.eventEnvelope, e.Data) }
+
+// MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
+func (e PricingEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.eventEnvelope, e.Data) }
 
 // MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
 func (e TestEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.eventEnvelope, e.Data) }
@@ -208,6 +228,9 @@ func ParseWebhookEvent(body []byte) (Event, error) {
 		err, ev = json.Unmarshal(w.Data, &e.Data), e
 	case EventBalanceLow:
 		e := &BalanceEvent{eventEnvelope: env}
+		err, ev = json.Unmarshal(w.Data, &e.Data), e
+	case EventPricingChanged:
+		e := &PricingEvent{eventEnvelope: env}
 		err, ev = json.Unmarshal(w.Data, &e.Data), e
 	case EventWebhookTest:
 		e := &TestEvent{eventEnvelope: env}

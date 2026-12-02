@@ -34,3 +34,5 @@ actions:
     remove: true
   - target: $.components.schemas.TestEvent
     remove: true
+  - target: $.components.schemas.PricingEvent
+    remove: true

@@ -97,3 +97,37 @@ func toAnyMap(v url.Values) map[string]any {
 	}
 	return m
 }
+
+func TestPricingContract(t *testing.T) {
+	doc := loadContract(t)
+	paths := doc["paths"].(map[string]any)
+	params := doc["components"].(map[string]any)["parameters"].(map[string]any)
+	cases := map[string]reflect.Type{
+		"/v1/pricing":         reflect.TypeOf(PriceList{}),
+		"/v1/pricing/changes": reflect.TypeOf(PriceChanges{}),
+	}
+	for path, typ := range cases {
+		op := paths[path].(map[string]any)["get"].(map[string]any)
+		var headers []string
+		for _, p := range op["parameters"].([]any) {
+			param := p.(map[string]any)
+			if ref, ok := param["$ref"].(string); ok {
+				param = params[strings.TrimPrefix(ref, "#/components/parameters/")].(map[string]any)
+			}
+			if param["in"] == "header" {
+				headers = append(headers, param["name"].(string))
+			}
+		}
+		if !reflect.DeepEqual(headers, []string{"If-None-Match"}) {
+			t.Errorf("%s: header parameters %v, the SDK sends only If-None-Match", path, headers)
+		}
+		responses := op["responses"].(map[string]any)
+		if _, ok := responses["304"]; !ok {
+			t.Errorf("%s: no 304 response", path)
+		}
+		ref := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"]
+		if want := "#/components/schemas/" + typ.Name(); ref != want {
+			t.Errorf("%s: 200 schema %v, want %s", path, ref, want)
+		}
+	}
+}

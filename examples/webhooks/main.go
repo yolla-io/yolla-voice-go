@@ -25,6 +25,10 @@ func main() {
 				log.Printf("balance low: %s", e.(*yollavoice.BalanceEvent).Data.Available.Amount)
 				return nil
 			},
+			yollavoice.EventPricingChanged: func(ctx context.Context, e yollavoice.Event) error {
+				log.Printf("prices changed: version %s", e.(*yollavoice.PricingEvent).Data.Version)
+				return nil
+			},
 		},
 		OnUnhandled: func(ctx context.Context, e yollavoice.Event) error {
 			log.Printf("ignored %s", e.Type())

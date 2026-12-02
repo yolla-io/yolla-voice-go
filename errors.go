@@ -34,6 +34,10 @@ var (
 	ErrTimeout = errors.New("yollavoice: request timed out")
 	// ErrInvalidResponse matches a successful response whose body cannot be decoded.
 	ErrInvalidResponse = errors.New("yollavoice: invalid response")
+	// ErrNotModified is returned, unwrapped, by a conditional read (such as PricingParams.Version)
+	// when the server answers 304 Not Modified: the version you hold is still current. It is not
+	// an APIError and is never retried.
+	ErrNotModified = errors.New("yollavoice: not modified")
 	// ErrWebhookVerification matches a *WebhookVerificationError of any reason.
 	ErrWebhookVerification = errors.New("yollavoice: webhook verification failed")
 )

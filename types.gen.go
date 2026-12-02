@@ -48,6 +48,19 @@ const (
 	EndReasonUnknown          EndReason = "unknown"
 )
 
+// Defines values for PriceChangeDirection.
+const (
+	PriceChangeDirectionBetter PriceChangeDirection = "better"
+	PriceChangeDirectionWorse  PriceChangeDirection = "worse"
+)
+
+// Defines values for PriceChangeKind.
+const (
+	PriceChangeKindAdded   PriceChangeKind = "added"
+	PriceChangeKindPrice   PriceChangeKind = "price"
+	PriceChangeKindRemoved PriceChangeKind = "removed"
+)
+
 // Defines values for QualitySummaryICECandidateType.
 const (
 	QualitySummaryICECandidateTypeHost  QualitySummaryICECandidateType = "host"
@@ -139,6 +152,56 @@ type NumberPrice struct {
 	Number  Destination `json:"number"`
 	Rate    Rate        `json:"rate"`
 }
+
+// PriceChange defines model for PriceChange.
+type PriceChange struct {
+	Description   string               `json:"description"`
+	Direction     PriceChangeDirection `json:"direction"`
+	EffectiveFrom time.Time            `json:"effectiveFrom"`
+	Kind          PriceChangeKind      `json:"kind"`
+	New           *PricePoint          `json:"new"`
+	Old           *PricePoint          `json:"old"`
+	Prefix        string               `json:"prefix"`
+}
+
+// PriceChangeDirection defines model for PriceChange.Direction.
+type PriceChangeDirection string
+
+// PriceChangeKind defines model for PriceChange.Kind.
+type PriceChangeKind string
+
+// PriceChanges defines model for PriceChanges.
+type PriceChanges struct {
+	Currency string         `json:"currency"`
+	Items    []PriceChange  `json:"items"`
+	Version  PricingVersion `json:"version"`
+}
+
+// PriceList defines model for PriceList.
+type PriceList struct {
+	Currency string          `json:"currency"`
+	Items    []PriceListItem `json:"items"`
+	Version  PricingVersion  `json:"version"`
+}
+
+// PriceListItem defines model for PriceListItem.
+type PriceListItem struct {
+	Description       string `json:"description"`
+	FirstIncrementSec int    `json:"firstIncrementSec"`
+	NextIncrementSec  int    `json:"nextIncrementSec"`
+	PerMinute         string `json:"perMinute"`
+	Prefix            string `json:"prefix"`
+}
+
+// PricePoint defines model for PricePoint.
+type PricePoint struct {
+	FirstIncrementSec int    `json:"firstIncrementSec"`
+	NextIncrementSec  int    `json:"nextIncrementSec"`
+	PerMinute         string `json:"perMinute"`
+}
+
+// PricingVersion defines model for PricingVersion.
+type PricingVersion = string
 
 // QualitySummary defines model for QualitySummary.
 type QualitySummary struct {

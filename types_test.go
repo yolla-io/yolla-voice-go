@@ -171,3 +171,22 @@ func TestGeneratedTypesImportOnlyStdlib(t *testing.T) {
 		}
 	}
 }
+
+func TestPriceChangeConstantsMatchContract(t *testing.T) {
+	enum := func(prop string) []string {
+		var values []string
+		for _, v := range contractSchema(t, "PriceChange")["properties"].(map[string]any)[prop].(map[string]any)["enum"].([]any) {
+			values = append(values, v.(string))
+		}
+		slices.Sort(values)
+		return values
+	}
+	kinds := []string{string(PriceChangeKindAdded), string(PriceChangeKindPrice), string(PriceChangeKindRemoved)}
+	if want := enum("kind"); !slices.Equal(kinds, want) {
+		t.Errorf("PriceChangeKind constants = %v, contract = %v", kinds, want)
+	}
+	dirs := []string{string(PriceChangeDirectionBetter), string(PriceChangeDirectionWorse)}
+	if want := enum("direction"); !slices.Equal(dirs, want) {
+		t.Errorf("PriceChangeDirection constants = %v, contract = %v", dirs, want)
+	}
+}

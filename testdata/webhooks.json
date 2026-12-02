@@ -210,6 +210,15 @@
       }
     },
     {
+      "id": "evt_01JDPA0B1C2D3E4F5G6H7J8K911",
+      "type": "pricing.changed",
+      "seq": 0,
+      "createdAt": "2026-12-02T15:20:00.000Z",
+      "data": {
+        "version": "rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X"
+      }
+    },
+    {
       "id": "evt_01JDPA0B1C2D3E4F5G6H7J8K910",
       "type": "webhook.test",
       "seq": 0,

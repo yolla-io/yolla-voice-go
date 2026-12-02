@@ -75,7 +75,8 @@ func TestVerifyFixtures(t *testing.T) {
 	f := loadWebhookFixture(t)
 	fixedNow(t, f.Timestamp)
 	wantTypes := []string{EventCallInitiated, EventCallAnswered, EventCallHeld, EventCallUnheld, EventCallHoldFailed,
-		EventCallCompleted, EventCallBilled, EventCallExpired, EventCallQuality, EventBalanceLow, EventWebhookTest}
+		EventCallCompleted, EventCallBilled, EventCallExpired, EventCallQuality, EventBalanceLow,
+		EventPricingChanged, EventWebhookTest}
 	if len(f.Events) != len(wantTypes) {
 		t.Fatalf("fixture has %d events", len(f.Events))
 	}
@@ -114,6 +115,10 @@ func TestVerifyFixtures(t *testing.T) {
 		case *BalanceEvent:
 			if e.Data.Available.Amount != "2.500000" || e.Data.BillingMode != BalanceBillingModePrepaid || e.Data.CreditLimit != nil {
 				t.Fatalf("balance %+v", e.Data)
+			}
+		case *PricingEvent:
+			if ev.Seq() != 0 || e.Data.Version != "rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X" {
+				t.Fatalf("pricing %+v", e.Data)
 			}
 		case *TestEvent:
 			if ev.Seq() != 0 || e.Data == nil {

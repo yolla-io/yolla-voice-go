@@ -1,5 +1,12 @@
 {
   "components": {
+    "headers": {
+      "PricingETag": {
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
     "parameters": {
       "CallId": {
         "in": "path",
@@ -16,6 +23,14 @@
         "required": false,
         "schema": {
           "maxLength": 128,
+          "type": "string"
+        }
+      },
+      "IfNoneMatch": {
+        "in": "header",
+        "name": "If-None-Match",
+        "required": false,
+        "schema": {
           "type": "string"
         }
       },
@@ -107,6 +122,38 @@
           },
           "security": [],
           "summary": "receiveCallEvent"
+        }
+      },
+      "PricingWebhook": {
+        "post": {
+          "operationId": "receivePricingEvent",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/WebhookTimestamp"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookSignature"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookDeliveryId"
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingEvent"
+                }
+              }
+            }
+          },
+          "responses": {
+            "2XX": {
+              "description": "Response"
+            }
+          },
+          "security": [],
+          "summary": "receivePricingEvent"
         }
       },
       "QualityWebhook": {
@@ -672,6 +719,188 @@
         ],
         "type": "object"
       },
+      "PriceChange": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "worse",
+              "better"
+            ],
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "price",
+              "added",
+              "removed"
+            ],
+            "type": "string"
+          },
+          "new": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PricePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "old": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PricePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prefix",
+          "description",
+          "kind",
+          "direction",
+          "effectiveFrom",
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
+      "PriceChanges": {
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceChange"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PricingVersion"
+          }
+        },
+        "required": [
+          "version",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "PriceList": {
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceListItem"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PricingVersion"
+          }
+        },
+        "required": [
+          "version",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "PriceListItem": {
+        "allOf": [
+          {
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix",
+              "description"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/PricePoint"
+          }
+        ]
+      },
+      "PricePoint": {
+        "properties": {
+          "firstIncrementSec": {
+            "type": "integer"
+          },
+          "nextIncrementSec": {
+            "type": "integer"
+          },
+          "perMinute": {
+            "pattern": "^[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "perMinute",
+          "firstIncrementSec",
+          "nextIncrementSec"
+        ],
+        "type": "object"
+      },
+      "PricingEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "properties": {
+              "data": {
+                "properties": {
+                  "version": {
+                    "$ref": "#/components/schemas/PricingVersion"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "const": "pricing.changed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PricingVersion": {
+        "pattern": "^rv_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
       "QualityEvent": {
         "allOf": [
           {
@@ -1013,6 +1242,23 @@
           "422": {
             "$ref": "#/components/responses/Error"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Response",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -1239,6 +1485,112 @@
         ]
       }
     },
+    "/v1/pricing": {
+      "get": {
+        "operationId": "getPricing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceList"
+                }
+              }
+            },
+            "description": "Response",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PricingETag"
+              }
+            }
+          },
+          "304": {
+            "description": "Response",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PricingETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "getPricing",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
+    "/v1/pricing/changes": {
+      "get": {
+        "operationId": "getPricingChanges",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceChanges"
+                }
+              }
+            },
+            "description": "Response",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PricingETag"
+              }
+            }
+          },
+          "304": {
+            "description": "Response",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PricingETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "getPricingChanges",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
     "/v1/pricing/numbers/{number}": {
       "get": {
         "operationId": "getNumberPrice",
@@ -1304,6 +1656,10 @@
     {
       "name": "account",
       "x-displayName": "Account"
+    },
+    {
+      "name": "pricing",
+      "x-displayName": "Pricing"
     }
   ],
   "webhooks": {
@@ -1336,6 +1692,9 @@
     },
     "call.unheld": {
       "$ref": "#/components/pathItems/CallWebhook"
+    },
+    "pricing.changed": {
+      "$ref": "#/components/pathItems/PricingWebhook"
     },
     "webhook.test": {
       "$ref": "#/components/pathItems/TestWebhook"

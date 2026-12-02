@@ -109,7 +109,8 @@ _, _, _, _ = current, held, resumed, ended
 // Balance and prices
 balance, _ := client.Balance.Get(ctx)                              // Balance, Available, CreditLimit, BillingMode
 price, _ := client.Pricing.GetNumberPrice(ctx, "14155550100")      // Number, Country, Rate
-_, _ = balance, price
+prices, _ := client.Pricing.GetPriceList(ctx, nil)                 // Version, Currency, Items
+_, _, _ = balance, price, prices
 ```
 
 `Calls.Create` returns the response of the create operation: `CallToken`, `ExpiresAt` and the rest of
@@ -119,6 +120,45 @@ Optional parameters are pointers. `yollavoice.Ptr` makes one from any value.
 
 Phone numbers are digits only, without a leading `+`. A number with `+` is rejected with an error that matches
 `ErrValidation`, before any request is sent.
+
+## Keep prices in sync
+
+`Pricing.GetPriceList` returns your whole price list in force now, in one response without pages.
+`Pricing.GetPriceChanges` returns every approved change that takes effect in the future (`Kind` is
+`PriceChangeKindPrice`, `PriceChangeKindAdded` or `PriceChangeKindRemoved`; `Old` is nil for an added prefix, `New`
+for a removed one). It is a snapshot: replace your set of future prices with it as a whole. Prices
+(`PerMinute`) are decimal strings. A number is priced by the longest prefix it starts with.
+
+Both responses carry the same `Version`. Pass the version you hold in `PricingParams`: if it is still current,
+the call returns `ErrNotModified` and no body.
+
+```go
+var stored yollavoice.PricingVersion // the version of your copy, empty at first
+
+list, err := client.Pricing.GetPriceList(ctx, &yollavoice.PricingParams{Version: stored})
+switch {
+case errors.Is(err, yollavoice.ErrNotModified):
+	// your copy is current
+case err != nil:
+	return
+default:
+	changes, err := client.Pricing.GetPriceChanges(ctx, nil)
+	if err != nil {
+		return
+	}
+	if changes.Version != list.Version {
+		return // prices changed between the two reads: read both again
+	}
+	for _, c := range changes.Items {
+		fmt.Println(c.Prefix, c.Kind, c.Direction, c.EffectiveFrom)
+	}
+	stored = list.Version // replace your copy with list.Items and changes.Items
+}
+```
+
+On a `pricing.changed` webhook whose `Data.Version` differs from yours, read both again. Events can arrive out of
+order, so compare with the version you read, not with the previous event. Also read again from time to time
+with your version, in case a webhook was missed. The webhook starts after your first read of either list.
 
 ## Pagination
 
@@ -169,6 +209,7 @@ exact reason.
 | `ErrServer`              | 5xx                                                         |
 | `ErrTimeout`             | no response within the per-attempt timeout                  |
 | `ErrInvalidResponse`     | the response is not what the contract describes             |
+| `ErrNotModified`         | 304 to a conditional read: the version you hold is current  |
 | `ErrWebhookVerification` | webhook failed verification; `*WebhookVerificationError`    |
 
 `*ConnectionError` reports a request without any HTTP response (DNS, TCP, TLS); the transport error is
@@ -309,6 +350,8 @@ case *yollavoice.QualityEvent:
 	fmt.Println(e.Data.Quality.MOSEstimate)
 case *yollavoice.BalanceEvent:
 	fmt.Println(e.Data.Available.Amount)
+case *yollavoice.PricingEvent:
+	fmt.Println("prices changed, version", e.Data.Version)
 case *yollavoice.TestEvent:
 	fmt.Println("test event", e.ID())
 case *yollavoice.UnknownEvent:
@@ -324,20 +367,23 @@ case *yollavoice.UnknownEvent:
 ### Events
 
 `EventCallInitiated`, `EventCallAnswered`, `EventCallHeld`, `EventCallUnheld`, `EventCallHoldFailed`,
-`EventCallCompleted`, `EventCallBilled`, `EventCallExpired`, `EventCallQuality`, `EventBalanceLow`, `EventWebhookTest`
-(`call.initiated`, `call.answered`, `call.held`, `call.unheld`, `call.hold_failed`, `call.completed`,
-`call.billed`, `call.expired`, `call.quality`, `balance.low`, `webhook.test`).
+`EventCallCompleted`, `EventCallBilled`, `EventCallExpired`, `EventCallQuality`, `EventBalanceLow`,
+`EventPricingChanged`, `EventWebhookTest` (`call.initiated`, `call.answered`, `call.held`, `call.unheld`,
+`call.hold_failed`, `call.completed`, `call.billed`, `call.expired`, `call.quality`, `balance.low`,
+`pricing.changed`, `webhook.test`).
 
 Every event has `ID()`, `Type()`, `Seq()` and `CreatedAt()`. All `call.*` types except `call.quality` arrive as
 `*CallEvent`. `call.billed` follows `call.completed` once per call, when billing has applied
 the final record: its `Call.Price` and `Call.BilledDuration` are final, and `Seq()` continues the call's numbering.
+`pricing.changed` arrives as `*PricingEvent` with only the new `Data.Version`; see
+[Keep prices in sync](#keep-prices-in-sync).
 
 - **Retries and duplicates.** The platform retries a delivery when your endpoint answers non-2xx or does not
   answer. `ID()` is the same across attempts, and `X-Voice-Delivery-Id` is new for each attempt. Deduplicate by
   event id.
 - **Order.** Deliveries can arrive out of order. For `*CallEvent`, `Seq()` orders the events of one call: apply
   the event only if its `Seq()` is greater than the last one you stored. `Seq()` is 0 for `call.quality`,
-  `balance.low` and `webhook.test`.
+  `balance.low`, `pricing.changed` and `webhook.test`.
 - **Answer fast.** Store the event and return `nil`, then do slow work in a queue. `json.Marshal(e)` writes the
   event in its wire shape (id, type, seq, createdAt, data), and `ParseWebhookEvent` reads it back.
 - **Secret rotation.** Rotate the secret in the dashboard. The new secret works immediately. During your own

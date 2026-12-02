@@ -14,7 +14,7 @@ func TestEventConstants(t *testing.T) {
 		EventCallInitiated: "call.initiated", EventCallAnswered: "call.answered", EventCallHeld: "call.held",
 		EventCallUnheld: "call.unheld", EventCallHoldFailed: "call.hold_failed", EventCallCompleted: "call.completed", EventCallBilled: "call.billed",
 		EventCallExpired: "call.expired", EventCallQuality: "call.quality", EventBalanceLow: "balance.low",
-		EventWebhookTest: "webhook.test",
+		EventPricingChanged: "pricing.changed", EventWebhookTest: "webhook.test",
 	}
 	for got, w := range want {
 		if got != w {
@@ -63,7 +63,7 @@ func TestHoldConstantsMatchContract(t *testing.T) {
 
 func TestOnlyPointerEventsImplementEvent(t *testing.T) {
 	event := reflect.TypeFor[Event]()
-	for _, v := range []any{CallEvent{}, QualityEvent{}, BalanceEvent{}, TestEvent{}, UnknownEvent{}} {
+	for _, v := range []any{CallEvent{}, QualityEvent{}, BalanceEvent{}, PricingEvent{}, TestEvent{}, UnknownEvent{}} {
 		typ := reflect.TypeOf(v)
 		if typ.Implements(event) {
 			t.Errorf("%s implements Event; only *%s must", typ, typ.Name())
@@ -149,5 +149,31 @@ func TestParseCallBilled(t *testing.T) {
 	if !ok || ev.Type() != EventCallBilled || ev.Seq() != 7 || c.Data.Call.Price == nil ||
 		c.Data.Call.BilledDuration == nil || *c.Data.Call.BilledDuration != 42 {
 		t.Fatalf("%#v", ev)
+	}
+}
+
+func TestParsePricingChanged(t *testing.T) {
+	ev, err := ParseWebhookEvent([]byte(`{"id":"evt_p","type":"pricing.changed","seq":0,"createdAt":"2026-12-02T15:20:00.000Z","data":{"version":"rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := ev.(*PricingEvent)
+	if !ok || ev.Type() != EventPricingChanged || ev.Seq() != 0 || p.Data.Version != "rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X" {
+		t.Fatalf("%#v", ev)
+	}
+	for _, body := range []string{
+		`{"id":"evt_p","type":"pricing.changed","seq":0}`,
+		`{"id":"evt_p","type":"pricing.changed","seq":0,"data":{"version":1}}`,
+	} {
+		if _, err := ParseWebhookEvent([]byte(body)); err == nil {
+			t.Errorf("%s: want an error", body)
+		}
+	}
+}
+
+func TestPricingDataMatchesContract(t *testing.T) {
+	data := contractSchema(t, "PricingEvent")["allOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)["data"].(map[string]any)
+	if got, want := jsonTags(reflect.TypeOf(PricingData{})), sortedKeys(data["properties"].(map[string]any)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("PricingData tags %v, contract properties %v", got, want)
 	}
 }
