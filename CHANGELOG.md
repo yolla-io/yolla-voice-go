@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add phone verification: `Verifications.ListMethods`, `Create`, `Get`, `Check` and `Resend`, and
+  `VerifiedNumbers.List`, `ListAll` and `Delete`. `Check`, `Resend` and `Delete` are never retried by the SDK.
+- Add `Pricing.GetVerificationPriceList` and `Pricing.GetVerificationPriceChanges` for the verification prices.
+- Add the `verification.verified` and `verification.failed` webhook events (`EventVerificationVerified`,
+  `EventVerificationFailed`), parsed as `*VerificationEvent`.
+- `PricingData` has the new `Product` field of `pricing.changed`.
+
 ## 0.3.0
 
 - Add `Pricing.GetPriceList` (`GET /v1/pricing`) and `Pricing.GetPriceChanges` (`GET /v1/pricing/changes`) to keep

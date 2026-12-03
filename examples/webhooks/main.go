@@ -29,6 +29,16 @@ func main() {
 				log.Printf("prices changed: version %s", e.(*yollavoice.PricingEvent).Data.Version)
 				return nil
 			},
+			yollavoice.EventVerificationVerified: func(ctx context.Context, e yollavoice.Event) error {
+				d := e.(*yollavoice.VerificationEvent).Data
+				log.Printf("number %s verified (verification %s)", d.Phone, d.VerificationID)
+				return nil
+			},
+			yollavoice.EventVerificationFailed: func(ctx context.Context, e yollavoice.Event) error {
+				d := e.(*yollavoice.VerificationEvent).Data
+				log.Printf("verification %s failed: %s", d.VerificationID, d.Reason)
+				return nil
+			},
 		},
 		OnUnhandled: func(ctx context.Context, e yollavoice.Event) error {
 			log.Printf("ignored %s", e.Type())

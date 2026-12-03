@@ -56,7 +56,7 @@ func TestNewClientOptionValidation(t *testing.T) {
 	if c.Calls.t.timeout != 30*time.Second || c.Calls.t.maxRetries != 2 {
 		t.Fatalf("defaults: %v %v", c.Calls.t.timeout, c.Calls.t.maxRetries)
 	}
-	if c.Calls == nil || c.Balance == nil || c.Pricing == nil || c.Webhooks == nil {
+	if c.Calls == nil || c.Balance == nil || c.Pricing == nil || c.Verifications == nil || c.VerifiedNumbers == nil || c.Webhooks == nil {
 		t.Fatal("services must be set")
 	}
 }
@@ -90,7 +90,7 @@ func TestRedaction(t *testing.T) {
 	cfg := WebhookHandlerConfig{Secrets: []string{testSecret}}
 	var outs []string
 	for _, v := range []any{c, *c, c.Calls.t, *c.Calls.t, c.Calls, *c.Calls, c.Balance, *c.Balance,
-		c.Pricing, *c.Pricing, c.Webhooks, *c.Webhooks, h, *h, cfg, &cfg} {
+		c.Pricing, *c.Pricing, c.Verifications, *c.Verifications, c.VerifiedNumbers, *c.VerifiedNumbers, c.Webhooks, *c.Webhooks, h, *h, cfg, &cfg} {
 		for _, f := range []string{"%v", "%+v", "%#v", "%s", "%d", "%x", "%X", "%q", "%T %[1]v"} {
 			outs = append(outs, fmt.Sprintf(f, v))
 		}

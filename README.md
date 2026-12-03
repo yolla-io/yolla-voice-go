@@ -121,6 +121,66 @@ Optional parameters are pointers. `yollavoice.Ptr` makes one from any value.
 Phone numbers are digits only, without a leading `+`. A number with `+` is rejected with an error that matches
 `ErrValidation`, before any request is sent.
 
+## Phone verification
+
+Confirm that a user owns a phone number: send a code by SMS, WhatsApp, flash call or voice, then check the code
+the user types. Each send is charged to your balance at your tariff price. A confirmed number is kept in your list
+of verified numbers.
+
+```go
+// 1. Which methods work for this number, in the recommended order, with prices.
+methods, err := client.Verifications.ListMethods(ctx, "4915112345678")
+if err != nil || len(methods) == 0 {
+	return
+}
+
+// 2. Send a code. An empty Method uses the first method of ListMethods; voice needs a Language.
+sent, err := client.Verifications.Create(ctx, yollavoice.CreateVerificationParams{
+	Phone:          "4915112345678",
+	ExternalUserID: "app-user-8812",
+	Method:         yollavoice.VerificationMethodNameSms,
+})
+if err != nil {
+	return
+}
+fmt.Println(sent.VerificationID, sent.ExpiresAt, sent.Price, sent.Currency)
+
+// 3. Check the code the user typed. A wrong code is an *APIError with Code "invalid_code".
+_, err = client.Verifications.Check(ctx, sent.VerificationID, "482913")
+var apiErr *yollavoice.APIError
+if errors.As(err, &apiErr) && apiErr.Code == "invalid_code" {
+	// One of the 5 checks is used.
+}
+
+// Send again (nil keeps the method of the last send) and read the state.
+_, _ = client.Verifications.Resend(ctx, sent.VerificationID, &yollavoice.ResendVerificationParams{
+	Method:   yollavoice.VerificationMethodNameVoice,
+	Language: "en",
+})
+verification, _ := client.Verifications.Get(ctx, sent.VerificationID) // Status, Checks, Resends, Attempts
+_ = verification
+
+// Verified numbers: one page, or every number with ListAll.
+for number, err := range client.VerifiedNumbers.ListAll(ctx, yollavoice.ListVerifiedNumbersParams{ExternalUserID: "app-user-8812"}) {
+	if err != nil {
+		return
+	}
+	fmt.Println(number.Phone, number.VerifiedAt)
+}
+_ = client.VerifiedNumbers.Delete(ctx, "4915112345678")
+```
+
+`Verifications.Create` is idempotent like `Calls.Create`: the SDK sends an `Idempotency-Key` (a random UUID kept across
+its own retries, or `WithIdempotencyKey`). `Check`, `Resend` and `VerifiedNumbers.Delete` are never retried by the SDK,
+because a repeat could use another check or charge twice. Error codes: `insufficient_funds` (402),
+`verification_not_found` (404), `verification_failed` (409), `verification_expired` (410), `invalid_code` (422),
+`method_not_available` (422), `rate_limited` (429, see `APIError.RetryAfter`), `provider_unavailable` (503, the
+charge is returned).
+
+Verification prices come from `Pricing.GetVerificationPriceList` and `Pricing.GetVerificationPriceChanges`: by prefix
+and method, with the same `Version` and `PricingParams` as the call prices. The `verification.verified` and
+`verification.failed` webhook events arrive as `*VerificationEvent` (see [Events](#events)).
+
 ## Keep prices in sync
 
 `Pricing.GetPriceList` returns your whole price list in force now, in one response without pages.
@@ -368,22 +428,26 @@ case *yollavoice.UnknownEvent:
 
 `EventCallInitiated`, `EventCallAnswered`, `EventCallHeld`, `EventCallUnheld`, `EventCallHoldFailed`,
 `EventCallCompleted`, `EventCallBilled`, `EventCallExpired`, `EventCallQuality`, `EventBalanceLow`,
-`EventPricingChanged`, `EventWebhookTest` (`call.initiated`, `call.answered`, `call.held`, `call.unheld`,
-`call.hold_failed`, `call.completed`, `call.billed`, `call.expired`, `call.quality`, `balance.low`,
-`pricing.changed`, `webhook.test`).
+`EventPricingChanged`, `EventVerificationVerified`, `EventVerificationFailed`, `EventWebhookTest`
+(`call.initiated`, `call.answered`, `call.held`, `call.unheld`, `call.hold_failed`, `call.completed`, `call.billed`,
+`call.expired`, `call.quality`, `balance.low`, `pricing.changed`, `verification.verified`, `verification.failed`,
+`webhook.test`).
 
 Every event has `ID()`, `Type()`, `Seq()` and `CreatedAt()`. All `call.*` types except `call.quality` arrive as
 `*CallEvent`. `call.billed` follows `call.completed` once per call, when billing has applied
 the final record: its `Call.Price` and `Call.BilledDuration` are final, and `Seq()` continues the call's numbering.
-`pricing.changed` arrives as `*PricingEvent` with only the new `Data.Version`; see
-[Keep prices in sync](#keep-prices-in-sync).
+`pricing.changed` arrives as `*PricingEvent` with the new `Data.Version` and `Data.Product` (`PricingProductCall`,
+`PricingProductVerification`, or nil when possibly both changed: read both); see
+[Keep prices in sync](#keep-prices-in-sync). `verification.verified` and `verification.failed` arrive as
+`*VerificationEvent` (`Data.ExternalUserID` is nil for a verification started in the dashboard; `Data.Reason` is
+`VerificationFailChecksExhausted` or `VerificationFailExpired` for `verification.failed`).
 
 - **Retries and duplicates.** The platform retries a delivery when your endpoint answers non-2xx or does not
   answer. `ID()` is the same across attempts, and `X-Voice-Delivery-Id` is new for each attempt. Deduplicate by
   event id.
 - **Order.** Deliveries can arrive out of order. For `*CallEvent`, `Seq()` orders the events of one call: apply
   the event only if its `Seq()` is greater than the last one you stored. `Seq()` is 0 for `call.quality`,
-  `balance.low`, `pricing.changed` and `webhook.test`.
+  `balance.low`, `pricing.changed`, `verification.*` and `webhook.test`.
 - **Answer fast.** Store the event and return `nil`, then do slow work in a queue. `json.Marshal(e)` writes the
   event in its wire shape (id, type, seq, createdAt, data), and `ParseWebhookEvent` reads it back.
 - **Secret rotation.** Rotate the secret in the dashboard. The new secret works immediately. During your own

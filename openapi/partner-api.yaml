@@ -1,4 +1,4 @@
-# Partner API contract, source version 0.1.0-draft, commit 72a467f, synced 2026-12-02. Do not edit; run make sync-contract.
+# Partner API contract, source version 0.1.0-draft, commit a2bb6c5, synced 2026-12-03. Do not edit; run make sync-contract.
 openapi: 3.1.0
 info:
   title: Yolla Voice Partner API
@@ -12,6 +12,8 @@ tags:
     x-displayName: Account
   - name: pricing
     x-displayName: Pricing
+  - name: verification
+    x-displayName: Phone verification
 paths:
   /v1/calls:
     post:
@@ -206,19 +208,24 @@ paths:
       security: [{apiKey: []}]
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
+        - $ref: '#/components/parameters/PricingProduct'
       responses:
         '200':
           headers:
             ETag: {$ref: '#/components/headers/PricingETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PriceList'}
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PriceList'
+                  - $ref: '#/components/schemas/VerificationPriceList'
           description: Response
         '304':
           headers:
             ETag: {$ref: '#/components/headers/PricingETag'}
           description: Response
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/Error'}
       summary: getPricing
@@ -229,22 +236,204 @@ paths:
       security: [{apiKey: []}]
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
+        - $ref: '#/components/parameters/PricingProduct'
       responses:
         '200':
           headers:
             ETag: {$ref: '#/components/headers/PricingETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PriceChanges'}
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PriceChanges'
+                  - $ref: '#/components/schemas/VerificationPriceChanges'
           description: Response
         '304':
           headers:
             ETag: {$ref: '#/components/headers/PricingETag'}
           description: Response
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/Error'}
       summary: getPricingChanges
+  /v1/verifications/methods:
+    get:
+      tags: [verification]
+      operationId: getVerificationMethods
+      security: [{apiKey: []}]
+      parameters:
+        - {name: phone, in: query, required: true, schema: {$ref: '#/components/schemas/E164'}}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/VerificationMethod'}}
+          description: Response
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: getVerificationMethods
+  /v1/verifications:
+    post:
+      tags: [verification]
+      operationId: createVerification
+      security: [{apiKey: []}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateVerificationRequest'}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationSent'}
+          description: Response
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '402': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429':
+          headers:
+            Retry-After:
+              schema: {type: integer}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+          description: Response
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: createVerification
+  /v1/verifications/{verificationId}:
+    get:
+      tags: [verification]
+      operationId: getVerification
+      security: [{apiKey: []}]
+      parameters: [{$ref: '#/components/parameters/VerificationId'}]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Verification'}
+          description: Response
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: getVerification
+  /v1/verifications/{verificationId}/check:
+    post:
+      tags: [verification]
+      operationId: checkVerification
+      security: [{apiKey: []}]
+      parameters: [{$ref: '#/components/parameters/VerificationId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckVerificationRequest'}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationChecked'}
+          description: Response
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: checkVerification
+  /v1/verifications/{verificationId}/resend:
+    post:
+      tags: [verification]
+      operationId: resendVerification
+      security: [{apiKey: []}]
+      parameters: [{$ref: '#/components/parameters/VerificationId'}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResendVerificationRequest'}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationSent'}
+          description: Response
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '402': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429':
+          headers:
+            Retry-After:
+              schema: {type: integer}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+          description: Response
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: resendVerification
+  /v1/verified-numbers:
+    get:
+      tags: [verification]
+      operationId: listVerifiedNumbers
+      security: [{apiKey: []}]
+      parameters:
+        - {name: phone, in: query, schema: {$ref: '#/components/schemas/E164'}}
+        - {name: externalUserId, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/VerifiedNumber'}}
+                  nextCursor: {type: [string, 'null']}
+          description: Response
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: listVerifiedNumbers
+  /v1/verified-numbers/{phone}:
+    delete:
+      tags: [verification]
+      operationId: deleteVerifiedNumber
+      security: [{apiKey: []}]
+      parameters:
+        - {name: phone, in: path, required: true, schema: {$ref: '#/components/schemas/E164'}}
+      responses:
+        '204': {description: Response}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Error'}
+      summary: deleteVerifiedNumber
 webhooks:
   call.initiated: {$ref: '#/components/pathItems/CallWebhook'}
   call.answered: {$ref: '#/components/pathItems/CallWebhook'}
@@ -257,6 +446,8 @@ webhooks:
   call.quality: {$ref: '#/components/pathItems/QualityWebhook'}
   balance.low: {$ref: '#/components/pathItems/BalanceWebhook'}
   pricing.changed: {$ref: '#/components/pathItems/PricingWebhook'}
+  verification.verified: {$ref: '#/components/pathItems/VerificationVerifiedWebhook'}
+  verification.failed: {$ref: '#/components/pathItems/VerificationFailedWebhook'}
   webhook.test: {$ref: '#/components/pathItems/TestWebhook'}
 components:
   securitySchemes:
@@ -269,6 +460,11 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^call_[0-9A-HJKMNP-TV-Z]{26}$'}
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^ver_[0-9A-HJKMNP-TV-Z]{26}$'}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -284,6 +480,11 @@ components:
       in: header
       required: true
       schema: {type: string}
+    PricingProduct:
+      name: product
+      in: query
+      required: false
+      schema: {type: string, enum: [call, verification], default: call}
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -374,6 +575,36 @@ components:
         responses:
           '2XX': {description: Response}
         summary: receivePricingEvent
+    VerificationVerifiedWebhook:
+      post:
+        operationId: receiveVerificationVerifiedEvent
+        security: []
+        parameters:
+          - $ref: '#/components/parameters/WebhookTimestamp'
+          - $ref: '#/components/parameters/WebhookSignature'
+          - $ref: '#/components/parameters/WebhookDeliveryId'
+        requestBody:
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationVerifiedEvent'}
+        responses:
+          '2XX': {description: Response}
+        summary: receiveVerificationVerifiedEvent
+    VerificationFailedWebhook:
+      post:
+        operationId: receiveVerificationFailedEvent
+        security: []
+        parameters:
+          - $ref: '#/components/parameters/WebhookTimestamp'
+          - $ref: '#/components/parameters/WebhookSignature'
+          - $ref: '#/components/parameters/WebhookDeliveryId'
+        requestBody:
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationFailedEvent'}
+        responses:
+          '2XX': {description: Response}
+        summary: receiveVerificationFailedEvent
     TestWebhook:
       post:
         operationId: receiveTestEvent
@@ -550,6 +781,44 @@ components:
         effectiveFrom: {type: string, format: date-time}
         old: {oneOf: [{$ref: '#/components/schemas/PricePoint'}, {type: 'null'}]}
         new: {oneOf: [{$ref: '#/components/schemas/PricePoint'}, {type: 'null'}]}
+    VerificationPricePoint:
+      type: object
+      required: [price]
+      properties:
+        price: {type: string, pattern: '^[0-9]+(\.[0-9]{1,6})?$'}
+    VerificationPriceListItem:
+      allOf:
+        - type: object
+          required: [prefix, method]
+          properties:
+            prefix: {type: string}
+            method: {type: string, enum: [sms, whatsapp, flash_call, voice]}
+        - {$ref: '#/components/schemas/VerificationPricePoint'}
+    VerificationPriceList:
+      type: object
+      required: [version, currency, items]
+      properties:
+        version: {$ref: '#/components/schemas/PricingVersion'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        items: {type: array, items: {$ref: '#/components/schemas/VerificationPriceListItem'}}
+    VerificationPriceChange:
+      type: object
+      required: [prefix, method, kind, direction, effectiveFrom, old, new]
+      properties:
+        prefix: {type: string}
+        method: {type: string, enum: [sms, whatsapp, flash_call, voice]}
+        kind: {type: string, enum: [price, added, removed]}
+        direction: {type: string, enum: [worse, better]}
+        effectiveFrom: {type: string, format: date-time}
+        old: {oneOf: [{$ref: '#/components/schemas/VerificationPricePoint'}, {type: 'null'}]}
+        new: {oneOf: [{$ref: '#/components/schemas/VerificationPricePoint'}, {type: 'null'}]}
+    VerificationPriceChanges:
+      type: object
+      required: [version, currency, items]
+      properties:
+        version: {$ref: '#/components/schemas/PricingVersion'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        items: {type: array, items: {$ref: '#/components/schemas/VerificationPriceChange'}}
     PriceChanges:
       type: object
       required: [version, currency, items]
@@ -629,6 +898,135 @@ components:
           properties:
             type: {type: string, const: balance.low}
             data: {$ref: '#/components/schemas/Balance'}
+    VerificationMethodName:
+      type: string
+      enum: [sms, whatsapp, flash_call, voice]
+    VerificationMethod:
+      type: object
+      required: [method, price, currency, codeLength, codeTtlSeconds]
+      properties:
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        price: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        codeLength: {type: integer}
+        codeTtlSeconds: {type: integer}
+        languages: {type: array, items: {type: string}}
+    CreateVerificationRequest:
+      type: object
+      required: [phone, externalUserId]
+      additionalProperties: false
+      properties:
+        phone: {$ref: '#/components/schemas/E164'}
+        externalUserId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[^\x00-\x1F\x7F-\x9F]+$'
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        language: {type: string}
+    ResendVerificationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        language: {type: string}
+    CheckVerificationRequest:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[0-9]{1,10}$'}
+    VerificationSent:
+      type: object
+      required: [verificationId, method, expiresAt, codeLength, price, currency]
+      properties:
+        verificationId: {type: string}
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        expiresAt: {type: string, format: date-time}
+        codeLength: {type: integer}
+        price: {type: string}
+        currency: {type: string}
+    VerificationChecked:
+      type: object
+      required: [status, phone, externalUserId]
+      properties:
+        status: {type: string, const: verified}
+        phone: {$ref: '#/components/schemas/E164'}
+        externalUserId: {type: [string, 'null']}
+    VerificationAttempt:
+      type: object
+      required: [attemptId, method, language, deliveryStatus, price, currency, createdAt]
+      properties:
+        attemptId: {type: string}
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        language: {type: [string, 'null']}
+        deliveryStatus:
+          type: string
+          enum: [sent, delivered, undelivered, rejected, unknown]
+        price: {type: string}
+        currency: {type: string}
+        createdAt: {type: string, format: date-time}
+    Verification:
+      type: object
+      required: [verificationId, phone, externalUserId, source, status, codeLength, expiresAt, checks, resends, createdAt, verifiedAt, attempts]
+      properties:
+        verificationId: {type: string}
+        phone: {$ref: '#/components/schemas/E164'}
+        externalUserId: {type: [string, 'null']}
+        source: {type: string, enum: [api, dashboard]}
+        status:
+          type: string
+          enum: [pending, verified, failed, expired]
+        codeLength: {type: integer}
+        expiresAt: {type: string, format: date-time}
+        checks: {type: integer}
+        resends: {type: integer}
+        createdAt: {type: string, format: date-time}
+        verifiedAt: {type: [string, 'null'], format: date-time}
+        attempts: {type: array, items: {$ref: '#/components/schemas/VerificationAttempt'}}
+    VerifiedNumber:
+      type: object
+      required: [phone, externalUserId, source, method, verificationId, verifiedAt]
+      properties:
+        phone: {$ref: '#/components/schemas/E164'}
+        externalUserId: {type: [string, 'null']}
+        source: {type: string, enum: [api, dashboard]}
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        verificationId: {type: string}
+        verifiedAt: {type: string, format: date-time}
+    VerificationEventData:
+      type: object
+      required: [verificationId, phone, externalUserId, method, source]
+      properties:
+        verificationId: {type: string}
+        phone: {$ref: '#/components/schemas/E164'}
+        externalUserId: {type: [string, 'null']}
+        method: {$ref: '#/components/schemas/VerificationMethodName'}
+        source: {type: string, enum: [api, dashboard]}
+    VerificationVerifiedEvent:
+      allOf:
+        - {$ref: '#/components/schemas/EventEnvelope'}
+        - type: object
+          required: [type, data]
+          properties:
+            type: {type: string, const: verification.verified}
+            seq: {type: integer, const: 0}
+            data: {$ref: '#/components/schemas/VerificationEventData'}
+    VerificationFailedEvent:
+      allOf:
+        - {$ref: '#/components/schemas/EventEnvelope'}
+        - type: object
+          required: [type, data]
+          properties:
+            type: {type: string, const: verification.failed}
+            seq: {type: integer, const: 0}
+            data:
+              allOf:
+                - {$ref: '#/components/schemas/VerificationEventData'}
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: {type: string, enum: [checks_exhausted, expired]}
     PricingEvent:
       allOf:
         - {$ref: '#/components/schemas/EventEnvelope'}
@@ -638,6 +1036,7 @@ components:
             type: {type: string, const: pricing.changed}
             data:
               type: object
-              required: [version]
+              required: [version, product]
               properties:
                 version: {$ref: '#/components/schemas/PricingVersion'}
+                product: {type: [string, 'null'], enum: [call, verification, null]}

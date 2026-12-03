@@ -18,10 +18,12 @@ const (
 // Client is the Yolla Voice partner API client. It is safe for concurrent use and holds no
 // resources that need closing.
 type Client struct {
-	Calls    *CallsService
-	Balance  *BalanceService
-	Pricing  *PricingService
-	Webhooks *WebhooksService
+	Calls           *CallsService
+	Balance         *BalanceService
+	Pricing         *PricingService
+	Verifications   *VerificationsService
+	VerifiedNumbers *VerifiedNumbersService
+	Webhooks        *WebhooksService
 }
 
 // CallsService groups the call operations.
@@ -55,10 +57,12 @@ func NewClient(opts ...Option) (*Client, error) {
 	}
 	t := newTransport(cfg.httpClient, cfg.apiKey, cfg.timeout, cfg.maxRetries)
 	return &Client{
-		Calls:    &CallsService{t: t},
-		Balance:  &BalanceService{t: t},
-		Pricing:  &PricingService{t: t},
-		Webhooks: &WebhooksService{secrets: cfg.webhookSecrets},
+		Calls:           &CallsService{t: t},
+		Balance:         &BalanceService{t: t},
+		Pricing:         &PricingService{t: t},
+		Verifications:   &VerificationsService{t: t},
+		VerifiedNumbers: &VerifiedNumbersService{t: t},
+		Webhooks:        &WebhooksService{secrets: cfg.webhookSecrets},
 	}, nil
 }
 
@@ -88,6 +92,16 @@ func (BalanceService) Format(s fmt.State, _ rune) {
 // Format implements fmt.Formatter with a redacted description for every verb.
 func (PricingService) Format(s fmt.State, _ rune) {
 	writeRedacted(s, "yollavoice.PricingService{redacted}")
+}
+
+// Format implements fmt.Formatter with a redacted description for every verb.
+func (VerificationsService) Format(s fmt.State, _ rune) {
+	writeRedacted(s, "yollavoice.VerificationsService{redacted}")
+}
+
+// Format implements fmt.Formatter with a redacted description for every verb.
+func (VerifiedNumbersService) Format(s fmt.State, _ rune) {
+	writeRedacted(s, "yollavoice.VerifiedNumbersService{redacted}")
 }
 
 // Format implements fmt.Formatter with a redacted description for every verb, so webhook

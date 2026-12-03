@@ -34,6 +34,28 @@
           "type": "string"
         }
       },
+      "PricingProduct": {
+        "in": "query",
+        "name": "product",
+        "required": false,
+        "schema": {
+          "default": "call",
+          "enum": [
+            "call",
+            "verification"
+          ],
+          "type": "string"
+        }
+      },
+      "VerificationId": {
+        "in": "path",
+        "name": "verificationId",
+        "required": true,
+        "schema": {
+          "pattern": "^ver_[0-9A-HJKMNP-TV-Z]{26}$",
+          "type": "string"
+        }
+      },
       "WebhookDeliveryId": {
         "in": "header",
         "name": "X-Voice-Delivery-Id",
@@ -218,6 +240,70 @@
           },
           "security": [],
           "summary": "receiveTestEvent"
+        }
+      },
+      "VerificationFailedWebhook": {
+        "post": {
+          "operationId": "receiveVerificationFailedEvent",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/WebhookTimestamp"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookSignature"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookDeliveryId"
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationFailedEvent"
+                }
+              }
+            }
+          },
+          "responses": {
+            "2XX": {
+              "description": "Response"
+            }
+          },
+          "security": [],
+          "summary": "receiveVerificationFailedEvent"
+        }
+      },
+      "VerificationVerifiedWebhook": {
+        "post": {
+          "operationId": "receiveVerificationVerifiedEvent",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/WebhookTimestamp"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookSignature"
+            },
+            {
+              "$ref": "#/components/parameters/WebhookDeliveryId"
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationVerifiedEvent"
+                }
+              }
+            }
+          },
+          "responses": {
+            "2XX": {
+              "description": "Response"
+            }
+          },
+          "security": [],
+          "summary": "receiveVerificationVerifiedEvent"
         }
       }
     },
@@ -515,6 +601,19 @@
         ],
         "type": "string"
       },
+      "CheckVerificationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{1,10}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "CreateCallRequest": {
         "additionalProperties": false,
         "properties": {
@@ -593,6 +692,31 @@
           "callToken",
           "expiresAt",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "CreateVerificationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "externalUserId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/E164"
+          }
+        },
+        "required": [
+          "phone",
+          "externalUserId"
         ],
         "type": "object"
       },
@@ -875,12 +999,24 @@
             "properties": {
               "data": {
                 "properties": {
+                  "product": {
+                    "enum": [
+                      "call",
+                      "verification",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "version": {
                     "$ref": "#/components/schemas/PricingVersion"
                   }
                 },
                 "required": [
-                  "version"
+                  "version",
+                  "product"
                 ],
                 "type": "object"
               },
@@ -1006,6 +1142,18 @@
         ],
         "type": "object"
       },
+      "ResendVerificationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          }
+        },
+        "type": "object"
+      },
       "TestEvent": {
         "allOf": [
           {
@@ -1033,6 +1181,525 @@
             "type": "object"
           }
         ]
+      },
+      "Verification": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationAttempt"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "type": "integer"
+          },
+          "codeLength": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "externalUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/E164"
+          },
+          "resends": {
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "api",
+              "dashboard"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "verified",
+              "failed",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "verificationId": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "verificationId",
+          "phone",
+          "externalUserId",
+          "source",
+          "status",
+          "codeLength",
+          "expiresAt",
+          "checks",
+          "resends",
+          "createdAt",
+          "verifiedAt",
+          "attempts"
+        ],
+        "type": "object"
+      },
+      "VerificationAttempt": {
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "enum": [
+              "sent",
+              "delivered",
+              "undelivered",
+              "rejected",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "price": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "attemptId",
+          "method",
+          "language",
+          "deliveryStatus",
+          "price",
+          "currency",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "VerificationChecked": {
+        "properties": {
+          "externalUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/E164"
+          },
+          "status": {
+            "const": "verified",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "phone",
+          "externalUserId"
+        ],
+        "type": "object"
+      },
+      "VerificationEventData": {
+        "properties": {
+          "externalUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/E164"
+          },
+          "source": {
+            "enum": [
+              "api",
+              "dashboard"
+            ],
+            "type": "string"
+          },
+          "verificationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "verificationId",
+          "phone",
+          "externalUserId",
+          "method",
+          "source"
+        ],
+        "type": "object"
+      },
+      "VerificationFailedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "properties": {
+              "data": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VerificationEventData"
+                  },
+                  {
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "checks_exhausted",
+                          "expired"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "seq": {
+                "const": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "verification.failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "VerificationMethod": {
+        "properties": {
+          "codeLength": {
+            "type": "integer"
+          },
+          "codeTtlSeconds": {
+            "type": "integer"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "price": {
+            "pattern": "^[0-9]+\\.[0-9]{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "price",
+          "currency",
+          "codeLength",
+          "codeTtlSeconds"
+        ],
+        "type": "object"
+      },
+      "VerificationMethodName": {
+        "enum": [
+          "sms",
+          "whatsapp",
+          "flash_call",
+          "voice"
+        ],
+        "type": "string"
+      },
+      "VerificationPriceChange": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "worse",
+              "better"
+            ],
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "price",
+              "added",
+              "removed"
+            ],
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "sms",
+              "whatsapp",
+              "flash_call",
+              "voice"
+            ],
+            "type": "string"
+          },
+          "new": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VerificationPricePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "old": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VerificationPricePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prefix",
+          "method",
+          "kind",
+          "direction",
+          "effectiveFrom",
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
+      "VerificationPriceChanges": {
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationPriceChange"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PricingVersion"
+          }
+        },
+        "required": [
+          "version",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "VerificationPriceList": {
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationPriceListItem"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PricingVersion"
+          }
+        },
+        "required": [
+          "version",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "VerificationPriceListItem": {
+        "allOf": [
+          {
+            "properties": {
+              "method": {
+                "enum": [
+                  "sms",
+                  "whatsapp",
+                  "flash_call",
+                  "voice"
+                ],
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix",
+              "method"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/VerificationPricePoint"
+          }
+        ]
+      },
+      "VerificationPricePoint": {
+        "properties": {
+          "price": {
+            "pattern": "^[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price"
+        ],
+        "type": "object"
+      },
+      "VerificationSent": {
+        "properties": {
+          "codeLength": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "price": {
+            "type": "string"
+          },
+          "verificationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "verificationId",
+          "method",
+          "expiresAt",
+          "codeLength",
+          "price",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "VerificationVerifiedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/VerificationEventData"
+              },
+              "seq": {
+                "const": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "verification.verified",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "VerifiedNumber": {
+        "properties": {
+          "externalUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/VerificationMethodName"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/E164"
+          },
+          "source": {
+            "enum": [
+              "api",
+              "dashboard"
+            ],
+            "type": "string"
+          },
+          "verificationId": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "externalUserId",
+          "source",
+          "method",
+          "verificationId",
+          "verifiedAt"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1491,6 +2158,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/PricingProduct"
           }
         ],
         "responses": {
@@ -1498,7 +2168,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PriceList"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PriceList"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VerificationPriceList"
+                    }
+                  ]
                 }
               }
             },
@@ -1519,6 +2196,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -1544,6 +2224,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/PricingProduct"
           }
         ],
         "responses": {
@@ -1551,7 +2234,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PriceChanges"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PriceChanges"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VerificationPriceChanges"
+                    }
+                  ]
                 }
               }
             },
@@ -1572,6 +2262,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -1641,6 +2334,476 @@
           "account"
         ]
       }
+    },
+    "/v1/verifications": {
+      "post": {
+        "operationId": "createVerification",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSent"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Response",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "createVerification",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verifications/methods": {
+      "get": {
+        "operationId": "getVerificationMethods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "phone",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/E164"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/VerificationMethod"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "getVerificationMethods",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verifications/{verificationId}": {
+      "get": {
+        "operationId": "getVerification",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VerificationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verification"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "getVerification",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verifications/{verificationId}/check": {
+      "post": {
+        "operationId": "checkVerification",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VerificationId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationChecked"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "checkVerification",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verifications/{verificationId}/resend": {
+      "post": {
+        "operationId": "resendVerification",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VerificationId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSent"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Response",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "resendVerification",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verified-numbers": {
+      "get": {
+        "operationId": "listVerifiedNumbers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "phone",
+            "schema": {
+              "$ref": "#/components/schemas/E164"
+            }
+          },
+          {
+            "in": "query",
+            "name": "externalUserId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/VerifiedNumber"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "listVerifiedNumbers",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/v1/verified-numbers/{phone}": {
+      "delete": {
+        "operationId": "deleteVerifiedNumber",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "phone",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/E164"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "deleteVerifiedNumber",
+        "tags": [
+          "verification"
+        ]
+      }
     }
   },
   "servers": [
@@ -1660,6 +2823,10 @@
     {
       "name": "pricing",
       "x-displayName": "Pricing"
+    },
+    {
+      "name": "verification",
+      "x-displayName": "Phone verification"
     }
   ],
   "webhooks": {
@@ -1695,6 +2862,12 @@
     },
     "pricing.changed": {
       "$ref": "#/components/pathItems/PricingWebhook"
+    },
+    "verification.failed": {
+      "$ref": "#/components/pathItems/VerificationFailedWebhook"
+    },
+    "verification.verified": {
+      "$ref": "#/components/pathItems/VerificationVerifiedWebhook"
     },
     "webhook.test": {
       "$ref": "#/components/pathItems/TestWebhook"

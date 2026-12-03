@@ -125,9 +125,15 @@ func TestPricingContract(t *testing.T) {
 		if _, ok := responses["304"]; !ok {
 			t.Errorf("%s: no 304 response", path)
 		}
-		ref := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"]
-		if want := "#/components/schemas/" + typ.Name(); ref != want {
-			t.Errorf("%s: 200 schema %v, want %s", path, ref, want)
+		// The answer is a PriceList (or PriceChanges), or with product=verification the verification type.
+		schema := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+		var refs []string
+		for _, alt := range schema["anyOf"].([]any) {
+			refs = append(refs, alt.(map[string]any)["$ref"].(string))
+		}
+		want := []string{"#/components/schemas/" + typ.Name(), "#/components/schemas/Verification" + typ.Name()}
+		if !reflect.DeepEqual(refs, want) {
+			t.Errorf("%s: 200 schema %v, want %v", path, refs, want)
 		}
 	}
 }

@@ -10,7 +10,7 @@ import (
 // whole, without pages, so they may exceed the default cap.
 const maxPricingBodySize = 32 << 20
 
-// PricingService reads call rates.
+// PricingService reads call rates and phone verification prices.
 type PricingService struct{ t *transport }
 
 // PricingParams makes a price list read conditional.
@@ -44,7 +44,7 @@ func (s *PricingService) GetNumberPrice(ctx context.Context, number string, opts
 // current. The response is gzip-compressed in transit by the standard HTTP transport.
 func (s *PricingService) GetPriceList(ctx context.Context, params *PricingParams, opts ...RequestOption) (*PriceList, error) {
 	var out PriceList
-	if err := s.getPricing(ctx, "/v1/pricing", params, opts, &out); err != nil {
+	if err := s.getPricing(ctx, "/v1/pricing", params, opts, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -56,13 +56,39 @@ func (s *PricingService) GetPriceList(ctx context.Context, params *PricingParams
 // version is still current.
 func (s *PricingService) GetPriceChanges(ctx context.Context, params *PricingParams, opts ...RequestOption) (*PriceChanges, error) {
 	var out PriceChanges
-	if err := s.getPricing(ctx, "/v1/pricing/changes", params, opts, &out); err != nil {
+	if err := s.getPricing(ctx, "/v1/pricing/changes", params, opts, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (s *PricingService) getPricing(ctx context.Context, path string, params *PricingParams, opts []RequestOption, out any) error {
+// GetVerificationPriceList returns your phone verification prices by prefix, then method: the price
+// of one code (GET /v1/pricing?product=verification). The longest prefix of the number wins, and a
+// code is charged rounded up to the cent. It shares the version of GetPriceList. With params.Version
+// set it returns ErrNotModified when that version is still current.
+func (s *PricingService) GetVerificationPriceList(ctx context.Context, params *PricingParams, opts ...RequestOption) (*VerificationPriceList, error) {
+	var out VerificationPriceList
+	if err := s.getPricing(ctx, "/v1/pricing", params, opts, &out, verificationProduct); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetVerificationPriceChanges returns every approved change of the verification prices that takes
+// effect in the future (GET /v1/pricing/changes?product=verification). Like GetPriceChanges it is a
+// snapshot.
+func (s *PricingService) GetVerificationPriceChanges(ctx context.Context, params *PricingParams, opts ...RequestOption) (*VerificationPriceChanges, error) {
+	var out VerificationPriceChanges
+	if err := s.getPricing(ctx, "/v1/pricing/changes", params, opts, &out, verificationProduct); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// verificationProduct is the query of the verification price reads.
+var verificationProduct = url.Values{"product": {string(PricingProductVerification)}}
+
+func (s *PricingService) getPricing(ctx context.Context, path string, params *PricingParams, opts []RequestOption, out any, query url.Values) error {
 	var header http.Header
 	if params != nil && params.Version != "" {
 		if !validETagValue(params.Version) {
@@ -74,7 +100,7 @@ func (s *PricingService) getPricing(ctx context.Context, path string, params *Pr
 	if err != nil {
 		return err
 	}
-	req := request{requestConfig: rc, method: http.MethodGet, path: path, header: header, maxBody: maxPricingBodySize}
+	req := request{requestConfig: rc, method: http.MethodGet, path: path, query: query, header: header, maxBody: maxPricingBodySize}
 	_, err = s.t.do(ctx, req, out)
 	return err
 }

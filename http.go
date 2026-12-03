@@ -63,6 +63,9 @@ type request struct {
 	query  url.Values
 	body   any         // JSON-encoded when non-nil
 	header http.Header // extra headers, set after the defaults
+	// noRetry sends the request once, whatever the retry settings: a repeat could use another check
+	// or charge twice.
+	noRetry bool
 	// maxBody caps the decoded response body; 0 means maxBodySize.
 	maxBody int64
 }
@@ -98,6 +101,9 @@ func (t *transport) do(ctx context.Context, req request, out any) (int, error) {
 	maxRetries := t.maxRetries
 	if req.maxRetries != nil {
 		maxRetries = *req.maxRetries
+	}
+	if req.noRetry {
+		maxRetries = 0
 	}
 
 	for attempt := 1; ; attempt++ {

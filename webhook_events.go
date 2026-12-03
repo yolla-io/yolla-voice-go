@@ -8,22 +8,24 @@ import (
 
 // Webhook event types.
 const (
-	EventCallInitiated  = "call.initiated"
-	EventCallAnswered   = "call.answered"
-	EventCallHeld       = "call.held"
-	EventCallUnheld     = "call.unheld"
-	EventCallHoldFailed = "call.hold_failed"
-	EventCallCompleted  = "call.completed"
-	EventCallBilled     = "call.billed"
-	EventCallExpired    = "call.expired"
-	EventCallQuality    = "call.quality"
-	EventBalanceLow     = "balance.low"
-	EventPricingChanged = "pricing.changed"
-	EventWebhookTest    = "webhook.test"
+	EventCallInitiated        = "call.initiated"
+	EventCallAnswered         = "call.answered"
+	EventCallHeld             = "call.held"
+	EventCallUnheld           = "call.unheld"
+	EventCallHoldFailed       = "call.hold_failed"
+	EventCallCompleted        = "call.completed"
+	EventCallBilled           = "call.billed"
+	EventCallExpired          = "call.expired"
+	EventCallQuality          = "call.quality"
+	EventBalanceLow           = "balance.low"
+	EventPricingChanged       = "pricing.changed"
+	EventVerificationVerified = "verification.verified"
+	EventVerificationFailed   = "verification.failed"
+	EventWebhookTest          = "webhook.test"
 )
 
 // Event is a verified webhook event. Use a type switch on the concrete type: *CallEvent,
-// *QualityEvent, *BalanceEvent, *PricingEvent, *TestEvent, or *UnknownEvent for types this SDK version does not
+// *QualityEvent, *BalanceEvent, *PricingEvent, *VerificationEvent, *TestEvent, or *UnknownEvent for types this SDK version does not
 // know yet.
 type Event interface {
 	ID() string
@@ -49,7 +51,7 @@ func (e *eventEnvelope) ID() string { return e.id }
 func (e *eventEnvelope) Type() string { return e.typ }
 
 // Seq returns the per-call sequence number (0 for events not about a call, such as webhook.test
-// and pricing.changed).
+// pricing.changed and the verification events).
 func (e *eventEnvelope) Seq() int64 { return e.seq }
 
 // CreatedAt returns when the event was created.
@@ -137,6 +139,48 @@ type PricingData struct {
 	// Version is the new version of your prices. Compare it with the version you read, not with
 	// the previous event: events can arrive out of order.
 	Version PricingVersion `json:"version"`
+	// Product says whose prices changed: PricingProductCall (read GetPriceList and GetPriceChanges),
+	// PricingProductVerification (read GetVerificationPriceList and GetVerificationPriceChanges), or
+	// nil when possibly both changed: read both.
+	Product *PricingProduct `json:"product"`
+}
+
+// PricingProduct names a family of prices.
+type PricingProduct string
+
+// Pricing products.
+const (
+	PricingProductCall         PricingProduct = "call"
+	PricingProductVerification PricingProduct = "verification"
+)
+
+// VerificationFailReason is why a verification failed.
+type VerificationFailReason string
+
+// Verification failure reasons.
+const (
+	VerificationFailChecksExhausted VerificationFailReason = "checks_exhausted"
+	VerificationFailExpired         VerificationFailReason = "expired"
+)
+
+// VerificationData is the data of a verification.verified or verification.failed event.
+type VerificationData struct {
+	VerificationID string `json:"verificationId"`
+	Phone          string `json:"phone"`
+	// ExternalUserID is nil for a verification started in the dashboard.
+	ExternalUserID *string `json:"externalUserId"`
+	// Method is the method of the last send.
+	Method VerificationMethodName `json:"method"`
+	// Source is where the verification was started.
+	Source VerificationSource `json:"source"`
+	// Reason is set only for verification.failed.
+	Reason VerificationFailReason `json:"reason,omitempty"`
+}
+
+// VerificationEvent is a verification.verified or verification.failed event. Check Type().
+type VerificationEvent struct {
+	eventEnvelope
+	Data VerificationData
 }
 
 // PricingEvent is a pricing.changed event: your price list or its upcoming changes changed. Read
@@ -171,6 +215,11 @@ func (e BalanceEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.even
 
 // MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
 func (e PricingEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.eventEnvelope, e.Data) }
+
+// MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
+func (e VerificationEvent) MarshalJSON() ([]byte, error) {
+	return marshalEvent(e.eventEnvelope, e.Data)
+}
 
 // MarshalJSON writes the event in its wire shape. See CallEvent.MarshalJSON.
 func (e TestEvent) MarshalJSON() ([]byte, error) { return marshalEvent(e.eventEnvelope, e.Data) }
@@ -231,6 +280,9 @@ func ParseWebhookEvent(body []byte) (Event, error) {
 		err, ev = json.Unmarshal(w.Data, &e.Data), e
 	case EventPricingChanged:
 		e := &PricingEvent{eventEnvelope: env}
+		err, ev = json.Unmarshal(w.Data, &e.Data), e
+	case EventVerificationVerified, EventVerificationFailed:
+		e := &VerificationEvent{eventEnvelope: env}
 		err, ev = json.Unmarshal(w.Data, &e.Data), e
 	case EventWebhookTest:
 		e := &TestEvent{eventEnvelope: env}

@@ -251,3 +251,49 @@ func TestPriceListGzip(t *testing.T) {
 		t.Fatalf("p = %+v, err = %v", p, err)
 	}
 }
+
+const (
+	verificationPriceListJSON    = `{"version":"rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X","currency":"USD","items":[{"prefix":"49","method":"sms","price":"0.05"},{"prefix":"49","method":"voice","price":"0.12"}]}`
+	verificationPriceChangesJSON = `{"version":"rv_01J9ZK3V6H2M8Q4R5S6T7V8W9X","currency":"USD","items":[{"prefix":"49","method":"sms","kind":"price","direction":"worse","effectiveFrom":"2026-12-10T00:00:00.000Z","old":{"price":"0.05"},"new":{"price":"0.06"}},{"prefix":"44","method":"whatsapp","kind":"added","direction":"better","effectiveFrom":"2026-12-10T00:00:00.000Z","old":null,"new":{"price":"0.04"}}]}`
+)
+
+func TestGetVerificationPriceList(t *testing.T) {
+	rt := script(respond(200, verificationPriceListJSON), respond(304, ""))
+	c := testClient(t, rt)
+	p, err := c.Pricing.GetVerificationPriceList(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Version != pricingVersion || p.Currency != "USD" || len(p.Items) != 2 ||
+		p.Items[1].Method != VerificationPriceListItemMethodVoice || p.Items[1].Prefix != "49" || p.Items[1].Price != "0.12" {
+		t.Fatalf("decoded: %+v", p)
+	}
+	r := rt.requests[0]
+	if r.Method != "GET" || r.URL.Path != "/api/v1/pricing" || r.URL.RawQuery != "product=verification" {
+		t.Fatalf("request: %s %s", r.Method, r.URL)
+	}
+	_, err = c.Pricing.GetVerificationPriceList(context.Background(), &PricingParams{Version: pricingVersion})
+	if !errors.Is(err, ErrNotModified) {
+		t.Fatalf("304: %v", err)
+	}
+	if h := rt.requests[1].Header.Get("If-None-Match"); h != `"`+pricingVersion+`"` {
+		t.Fatalf("If-None-Match %q", h)
+	}
+}
+
+func TestGetVerificationPriceChanges(t *testing.T) {
+	rt := script(respond(200, verificationPriceChangesJSON))
+	c := testClient(t, rt)
+	p, err := c.Pricing.GetVerificationPriceChanges(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Items) != 2 || p.Items[0].Kind != VerificationPriceChangeKindPrice || p.Items[0].Old == nil || p.Items[0].New.Price != "0.06" ||
+		p.Items[1].Kind != VerificationPriceChangeKindAdded || p.Items[1].Old != nil {
+		t.Fatalf("decoded: %+v", p)
+	}
+	r := rt.requests[0]
+	if r.URL.Path != "/api/v1/pricing/changes" || r.URL.RawQuery != "product=verification" {
+		t.Fatalf("request: %s", r.URL)
+	}
+}

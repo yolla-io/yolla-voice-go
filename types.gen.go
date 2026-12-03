@@ -76,6 +76,115 @@ const (
 	QualitySummaryNetworkWired    QualitySummaryNetwork = "wired"
 )
 
+// Defines values for VerificationSource.
+const (
+	VerificationSourceAPI       VerificationSource = "api"
+	VerificationSourceDashboard VerificationSource = "dashboard"
+)
+
+// Defines values for VerificationStatus.
+const (
+	VerificationStatusExpired  VerificationStatus = "expired"
+	VerificationStatusFailed   VerificationStatus = "failed"
+	VerificationStatusPending  VerificationStatus = "pending"
+	VerificationStatusVerified VerificationStatus = "verified"
+)
+
+// Defines values for VerificationAttemptDeliveryStatus.
+const (
+	VerificationAttemptDeliveryStatusDelivered   VerificationAttemptDeliveryStatus = "delivered"
+	VerificationAttemptDeliveryStatusRejected    VerificationAttemptDeliveryStatus = "rejected"
+	VerificationAttemptDeliveryStatusSent        VerificationAttemptDeliveryStatus = "sent"
+	VerificationAttemptDeliveryStatusUndelivered VerificationAttemptDeliveryStatus = "undelivered"
+	VerificationAttemptDeliveryStatusUnknown     VerificationAttemptDeliveryStatus = "unknown"
+)
+
+// Defines values for VerificationCheckedStatus.
+const (
+	VerificationCheckedStatusVerified VerificationCheckedStatus = "verified"
+)
+
+// Defines values for VerificationEventDataSource.
+const (
+	VerificationEventDataSourceAPI       VerificationEventDataSource = "api"
+	VerificationEventDataSourceDashboard VerificationEventDataSource = "dashboard"
+)
+
+// Defines values for VerificationFailedEventDataReason.
+const (
+	VerificationFailedEventDataReasonChecksExhausted VerificationFailedEventDataReason = "checks_exhausted"
+	VerificationFailedEventDataReasonExpired         VerificationFailedEventDataReason = "expired"
+)
+
+// Defines values for VerificationFailedEventDataSource.
+const (
+	VerificationFailedEventDataSourceAPI       VerificationFailedEventDataSource = "api"
+	VerificationFailedEventDataSourceDashboard VerificationFailedEventDataSource = "dashboard"
+)
+
+// Defines values for VerificationFailedEventSeq.
+const (
+	VerificationFailedEventSeqN0 VerificationFailedEventSeq = 0
+)
+
+// Defines values for VerificationFailedEventType.
+const (
+	VerificationFailedEventTypeVerificationFailed VerificationFailedEventType = "verification.failed"
+)
+
+// Defines values for VerificationMethodName.
+const (
+	VerificationMethodNameFlashCall VerificationMethodName = "flash_call"
+	VerificationMethodNameSms       VerificationMethodName = "sms"
+	VerificationMethodNameVoice     VerificationMethodName = "voice"
+	VerificationMethodNameWhatsapp  VerificationMethodName = "whatsapp"
+)
+
+// Defines values for VerificationPriceChangeDirection.
+const (
+	VerificationPriceChangeDirectionBetter VerificationPriceChangeDirection = "better"
+	VerificationPriceChangeDirectionWorse  VerificationPriceChangeDirection = "worse"
+)
+
+// Defines values for VerificationPriceChangeKind.
+const (
+	VerificationPriceChangeKindAdded   VerificationPriceChangeKind = "added"
+	VerificationPriceChangeKindPrice   VerificationPriceChangeKind = "price"
+	VerificationPriceChangeKindRemoved VerificationPriceChangeKind = "removed"
+)
+
+// Defines values for VerificationPriceChangeMethod.
+const (
+	VerificationPriceChangeMethodFlashCall VerificationPriceChangeMethod = "flash_call"
+	VerificationPriceChangeMethodSms       VerificationPriceChangeMethod = "sms"
+	VerificationPriceChangeMethodVoice     VerificationPriceChangeMethod = "voice"
+	VerificationPriceChangeMethodWhatsapp  VerificationPriceChangeMethod = "whatsapp"
+)
+
+// Defines values for VerificationPriceListItemMethod.
+const (
+	VerificationPriceListItemMethodFlashCall VerificationPriceListItemMethod = "flash_call"
+	VerificationPriceListItemMethodSms       VerificationPriceListItemMethod = "sms"
+	VerificationPriceListItemMethodVoice     VerificationPriceListItemMethod = "voice"
+	VerificationPriceListItemMethodWhatsapp  VerificationPriceListItemMethod = "whatsapp"
+)
+
+// Defines values for VerificationVerifiedEventSeq.
+const (
+	VerificationVerifiedEventSeqN0 VerificationVerifiedEventSeq = 0
+)
+
+// Defines values for VerificationVerifiedEventType.
+const (
+	VerificationVerifiedEventTypeVerificationVerified VerificationVerifiedEventType = "verification.verified"
+)
+
+// Defines values for VerifiedNumberSource.
+const (
+	VerifiedNumberSourceAPI       VerifiedNumberSource = "api"
+	VerifiedNumberSourceDashboard VerifiedNumberSource = "dashboard"
+)
+
 // Balance defines model for Balance.
 type Balance struct {
 	Available   Money              `json:"available"`
@@ -115,6 +224,11 @@ type Call struct {
 // CallStatus defines model for CallStatus.
 type CallStatus string
 
+// CheckVerificationRequest defines model for CheckVerificationRequest.
+type CheckVerificationRequest struct {
+	Code string `json:"code"`
+}
+
 // CreateCallResponse defines model for CreateCallResponse.
 type CreateCallResponse struct {
 	CallToken   string                   `json:"callToken"`
@@ -130,6 +244,14 @@ type CreateCallResponse struct {
 
 // CreateCallResponseStatus defines model for CreateCallResponse.Status.
 type CreateCallResponseStatus string
+
+// CreateVerificationRequest defines model for CreateVerificationRequest.
+type CreateVerificationRequest struct {
+	ExternalUserID string                  `json:"externalUserId"`
+	Language       *string                 `json:"language,omitempty"`
+	Method         *VerificationMethodName `json:"method,omitempty"`
+	Phone          E164                    `json:"phone"`
+}
 
 // Destination defines model for Destination.
 type Destination = string
@@ -228,3 +350,195 @@ type Rate struct {
 	PerMinute         Money  `json:"perMinute"`
 	Prefix            string `json:"prefix"`
 }
+
+// ResendVerificationRequest defines model for ResendVerificationRequest.
+type ResendVerificationRequest struct {
+	Language *string                 `json:"language,omitempty"`
+	Method   *VerificationMethodName `json:"method,omitempty"`
+}
+
+// Verification defines model for Verification.
+type Verification struct {
+	Attempts       []VerificationAttempt `json:"attempts"`
+	Checks         int                   `json:"checks"`
+	CodeLength     int                   `json:"codeLength"`
+	CreatedAt      time.Time             `json:"createdAt"`
+	ExpiresAt      time.Time             `json:"expiresAt"`
+	ExternalUserID *string               `json:"externalUserId"`
+	Phone          E164                  `json:"phone"`
+	Resends        int                   `json:"resends"`
+	Source         VerificationSource    `json:"source"`
+	Status         VerificationStatus    `json:"status"`
+	VerificationID string                `json:"verificationId"`
+	VerifiedAt     *time.Time            `json:"verifiedAt"`
+}
+
+// VerificationSource defines model for Verification.Source.
+type VerificationSource string
+
+// VerificationStatus defines model for Verification.Status.
+type VerificationStatus string
+
+// VerificationAttempt defines model for VerificationAttempt.
+type VerificationAttempt struct {
+	AttemptID      string                            `json:"attemptId"`
+	CreatedAt      time.Time                         `json:"createdAt"`
+	Currency       string                            `json:"currency"`
+	DeliveryStatus VerificationAttemptDeliveryStatus `json:"deliveryStatus"`
+	Language       *string                           `json:"language"`
+	Method         VerificationMethodName            `json:"method"`
+	Price          string                            `json:"price"`
+}
+
+// VerificationAttemptDeliveryStatus defines model for VerificationAttempt.DeliveryStatus.
+type VerificationAttemptDeliveryStatus string
+
+// VerificationChecked defines model for VerificationChecked.
+type VerificationChecked struct {
+	ExternalUserID *string                   `json:"externalUserId"`
+	Phone          E164                      `json:"phone"`
+	Status         VerificationCheckedStatus `json:"status"`
+}
+
+// VerificationCheckedStatus defines model for VerificationChecked.Status.
+type VerificationCheckedStatus string
+
+// VerificationEventData defines model for VerificationEventData.
+type VerificationEventData struct {
+	ExternalUserID *string                     `json:"externalUserId"`
+	Method         VerificationMethodName      `json:"method"`
+	Phone          E164                        `json:"phone"`
+	Source         VerificationEventDataSource `json:"source"`
+	VerificationID string                      `json:"verificationId"`
+}
+
+// VerificationEventDataSource defines model for VerificationEventData.Source.
+type VerificationEventDataSource string
+
+// VerificationFailedEvent defines model for VerificationFailedEvent.
+type VerificationFailedEvent struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Data      struct {
+		ExternalUserID *string                           `json:"externalUserId"`
+		Method         VerificationMethodName            `json:"method"`
+		Phone          E164                              `json:"phone"`
+		Reason         VerificationFailedEventDataReason `json:"reason"`
+		Source         VerificationFailedEventDataSource `json:"source"`
+		VerificationID string                            `json:"verificationId"`
+	} `json:"data"`
+	ID   string                      `json:"id"`
+	Seq  VerificationFailedEventSeq  `json:"seq"`
+	Type VerificationFailedEventType `json:"type"`
+}
+
+// VerificationFailedEventDataReason defines model for VerificationFailedEvent.Data.Reason.
+type VerificationFailedEventDataReason string
+
+// VerificationFailedEventDataSource defines model for VerificationFailedEvent.Data.Source.
+type VerificationFailedEventDataSource string
+
+// VerificationFailedEventSeq defines model for VerificationFailedEvent.Seq.
+type VerificationFailedEventSeq int
+
+// VerificationFailedEventType defines model for VerificationFailedEvent.Type.
+type VerificationFailedEventType string
+
+// VerificationMethod defines model for VerificationMethod.
+type VerificationMethod struct {
+	CodeLength     int                    `json:"codeLength"`
+	CodeTTLSeconds int                    `json:"codeTtlSeconds"`
+	Currency       string                 `json:"currency"`
+	Languages      []string               `json:"languages,omitempty"`
+	Method         VerificationMethodName `json:"method"`
+	Price          string                 `json:"price"`
+}
+
+// VerificationMethodName defines model for VerificationMethodName.
+type VerificationMethodName string
+
+// VerificationPriceChange defines model for VerificationPriceChange.
+type VerificationPriceChange struct {
+	Direction     VerificationPriceChangeDirection `json:"direction"`
+	EffectiveFrom time.Time                        `json:"effectiveFrom"`
+	Kind          VerificationPriceChangeKind      `json:"kind"`
+	Method        VerificationPriceChangeMethod    `json:"method"`
+	New           *VerificationPricePoint          `json:"new"`
+	Old           *VerificationPricePoint          `json:"old"`
+	Prefix        string                           `json:"prefix"`
+}
+
+// VerificationPriceChangeDirection defines model for VerificationPriceChange.Direction.
+type VerificationPriceChangeDirection string
+
+// VerificationPriceChangeKind defines model for VerificationPriceChange.Kind.
+type VerificationPriceChangeKind string
+
+// VerificationPriceChangeMethod defines model for VerificationPriceChange.Method.
+type VerificationPriceChangeMethod string
+
+// VerificationPriceChanges defines model for VerificationPriceChanges.
+type VerificationPriceChanges struct {
+	Currency string                    `json:"currency"`
+	Items    []VerificationPriceChange `json:"items"`
+	Version  PricingVersion            `json:"version"`
+}
+
+// VerificationPriceList defines model for VerificationPriceList.
+type VerificationPriceList struct {
+	Currency string                      `json:"currency"`
+	Items    []VerificationPriceListItem `json:"items"`
+	Version  PricingVersion              `json:"version"`
+}
+
+// VerificationPriceListItem defines model for VerificationPriceListItem.
+type VerificationPriceListItem struct {
+	Method VerificationPriceListItemMethod `json:"method"`
+	Prefix string                          `json:"prefix"`
+	Price  string                          `json:"price"`
+}
+
+// VerificationPriceListItemMethod defines model for VerificationPriceListItem.Method.
+type VerificationPriceListItemMethod string
+
+// VerificationPricePoint defines model for VerificationPricePoint.
+type VerificationPricePoint struct {
+	Price string `json:"price"`
+}
+
+// VerificationSent defines model for VerificationSent.
+type VerificationSent struct {
+	CodeLength     int                    `json:"codeLength"`
+	Currency       string                 `json:"currency"`
+	ExpiresAt      time.Time              `json:"expiresAt"`
+	Method         VerificationMethodName `json:"method"`
+	Price          string                 `json:"price"`
+	VerificationID string                 `json:"verificationId"`
+}
+
+// VerificationVerifiedEvent defines model for VerificationVerifiedEvent.
+type VerificationVerifiedEvent struct {
+	CreatedAt time.Time                     `json:"createdAt"`
+	Data      VerificationEventData         `json:"data"`
+	ID        string                        `json:"id"`
+	Seq       VerificationVerifiedEventSeq  `json:"seq"`
+	Type      VerificationVerifiedEventType `json:"type"`
+}
+
+// VerificationVerifiedEventSeq defines model for VerificationVerifiedEvent.Seq.
+type VerificationVerifiedEventSeq int
+
+// VerificationVerifiedEventType defines model for VerificationVerifiedEvent.Type.
+type VerificationVerifiedEventType string
+
+// VerifiedNumber defines model for VerifiedNumber.
+type VerifiedNumber struct {
+	ExternalUserID *string                `json:"externalUserId"`
+	Method         VerificationMethodName `json:"method"`
+	Phone          E164                   `json:"phone"`
+	Source         VerifiedNumberSource   `json:"source"`
+	VerificationID string                 `json:"verificationId"`
+	VerifiedAt     time.Time              `json:"verifiedAt"`
+}
+
+// VerifiedNumberSource defines model for VerifiedNumber.Source.
+type VerifiedNumberSource string
