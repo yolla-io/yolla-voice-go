@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Add phone verification: `Verifications.ListMethods`, `Create`, `Get`, `Check` and `Resend`, and
   `VerifiedNumbers.List`, `ListAll` and `Delete`. `Check`, `Resend` and `Delete` are never retried by the SDK.
