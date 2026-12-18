@@ -15,7 +15,7 @@ type VerificationsService struct{ t *transport }
 
 // CreateVerificationParams are the parameters of VerificationsService.Create.
 type CreateVerificationParams struct {
-	// Phone is the number to verify: 7 to 15 digits, international format, no leading 0 or +.
+	// Phone is the number to verify: 7 to 15 digits, international format, no leading 0. A leading + is dropped.
 	Phone string `json:"phone"`
 	// ExternalUserID is your identifier of the user the number is verified for: 1 to 128 bytes of
 	// UTF-8, no control characters.
@@ -38,7 +38,8 @@ type ResendVerificationParams struct {
 // (the first is the default of Create), each with its price (GET /v1/verifications/methods). A
 // number with no available method gives an empty slice.
 func (s *VerificationsService) ListMethods(ctx context.Context, phone string, opts ...RequestOption) ([]VerificationMethod, error) {
-	if err := validatePhone("phone", phone); err != nil {
+	phone, err := normalizePhone("phone", phone)
+	if err != nil {
 		return nil, err
 	}
 	rc, err := newRequestConfig(opts)
@@ -67,7 +68,7 @@ func (s *VerificationsService) Create(ctx context.Context, params CreateVerifica
 	if utf8.RuneCountInString(key) > maxIdempotencyKeyLength {
 		return nil, newValidationError(fmt.Sprintf("idempotency key must be at most %d characters", maxIdempotencyKeyLength))
 	}
-	if err := validatePhone("Phone", params.Phone); err != nil {
+	if params.Phone, err = normalizePhone("Phone", params.Phone); err != nil {
 		return nil, err
 	}
 	if params.ExternalUserID == "" || len(params.ExternalUserID) > maxExternalUserIDBytes {
@@ -145,19 +146,4 @@ func (s *VerificationsService) call(ctx context.Context, method, verificationID,
 	}
 	_, err = s.t.do(ctx, req, out)
 	return err
-}
-
-// validatePhone checks a number for the verification endpoints: 7 to 15 digits, no leading 0 or +.
-func validatePhone(field, value string) error {
-	if len(value) > 0 && value[0] == '+' {
-		return newValidationError(field + ": drop the leading +, use digits only")
-	}
-	ok := len(value) >= 7 && len(value) <= 15 && value[0] != '0'
-	for i := 0; ok && i < len(value); i++ {
-		ok = value[i] >= '0' && value[i] <= '9'
-	}
-	if !ok {
-		return newValidationError(field + ": must be 7 to 15 digits in international format without a leading 0 or +")
-	}
-	return nil
 }

@@ -132,21 +132,23 @@ func TestPtr(t *testing.T) {
 	}
 }
 
-func TestValidateNumber(t *testing.T) {
+func TestNormalizeNumber(t *testing.T) {
 	for _, ok := range []string{"1415", "14155550100", "123456789012345"} {
-		if err := validateNumber("to", ok); err != nil {
-			t.Errorf("%q: %v", ok, err)
+		if got, err := normalizeNumber("to", ok); err != nil || got != ok {
+			t.Errorf("%q: %q, %v", ok, got, err)
 		}
 	}
 	for _, bad := range []string{"", "141", "1234567890123456", "0155550100", "1415abc", "14 155", "١٢٣٤"} {
-		err := validateNumber("to", bad)
+		_, err := normalizeNumber("to", bad)
 		if !errors.Is(err, ErrValidation) || !strings.Contains(err.Error(), "to") {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	err := validateNumber("to", "+14155550100")
-	if !errors.Is(err, ErrValidation) || !strings.Contains(err.Error(), "drop the leading +") {
-		t.Errorf("plus: %v", err)
+	if got, err := normalizeNumber("to", "+14155550100"); err != nil || got != "14155550100" {
+		t.Errorf("plus: %q, %v", got, err)
+	}
+	if _, err := normalizeNumber("to", "++14155550100"); !errors.Is(err, ErrValidation) {
+		t.Errorf("two pluses: %v", err)
 	}
 }
 

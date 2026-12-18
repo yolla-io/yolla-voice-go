@@ -118,7 +118,8 @@ _, _, _ = balance, price, prices
 
 Optional parameters are pointers. `yollavoice.Ptr` makes one from any value.
 
-Phone numbers are digits only, without a leading `+`. A number with `+` is rejected with an error that matches
+Phone numbers are in international format, digits only (`14155550100`). A leading `+` is dropped before the
+request is sent, so `+14155550100` works too. Any other format is rejected with an error that matches
 `ErrValidation`, before any request is sent.
 
 ## Phone verification

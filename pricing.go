@@ -22,9 +22,10 @@ type PricingParams struct {
 }
 
 // GetNumberPrice returns the rate for a destination number (GET /v1/pricing/numbers/{number}).
-// The number is digits only, without a leading +.
+// The number is digits only; a leading + is dropped.
 func (s *PricingService) GetNumberPrice(ctx context.Context, number string, opts ...RequestOption) (*NumberPrice, error) {
-	if err := validateNumber("number", number); err != nil {
+	number, err := normalizeNumber("number", number)
+	if err != nil {
 		return nil, err
 	}
 	rc, err := newRequestConfig(opts)

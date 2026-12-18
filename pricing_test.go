@@ -35,7 +35,7 @@ func TestGetNumberPrice(t *testing.T) {
 func TestGetNumberPriceValidation(t *testing.T) {
 	rt := script(respond(200, priceJSON, "Content-Type", "application/json"))
 	c := testClient(t, rt)
-	for _, n := range []string{"+14155550100", "1415abc", "", "../x"} {
+	for _, n := range []string{"++14155550100", "1415abc", "", "../x"} {
 		if _, err := c.Pricing.GetNumberPrice(context.Background(), n); !errors.Is(err, ErrValidation) {
 			t.Errorf("%q: %v", n, err)
 		}

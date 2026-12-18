@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // VerifiedNumbersService reads and removes your verified numbers.
@@ -13,7 +14,7 @@ type VerifiedNumbersService struct{ t *transport }
 
 // ListVerifiedNumbersParams are the filters of VerifiedNumbersService.List. Zero values are not sent.
 type ListVerifiedNumbersParams struct {
-	// Phone keeps only this number: digits without +.
+	// Phone keeps only this number: digits; a leading + is dropped.
 	Phone string
 	// ExternalUserID keeps only the numbers verified for this user.
 	ExternalUserID string
@@ -64,7 +65,7 @@ func (s *VerifiedNumbersService) List(ctx context.Context, params ListVerifiedNu
 	}
 	q := url.Values{}
 	if params.Phone != "" {
-		q.Set("phone", params.Phone)
+		q.Set("phone", strings.TrimPrefix(params.Phone, "+"))
 	}
 	if params.ExternalUserID != "" {
 		q.Set("externalUserId", params.ExternalUserID)
@@ -114,7 +115,8 @@ func (s *VerifiedNumbersService) ListAll(ctx context.Context, params ListVerifie
 // Delete removes the number from your verified numbers (DELETE /v1/verified-numbers/{phone}). The
 // verifications of the number stay. Delete is not retried by the SDK.
 func (s *VerifiedNumbersService) Delete(ctx context.Context, phone string, opts ...RequestOption) error {
-	if err := validatePhone("phone", phone); err != nil {
+	phone, err := normalizePhone("phone", phone)
+	if err != nil {
 		return err
 	}
 	rc, err := newRequestConfig(opts)

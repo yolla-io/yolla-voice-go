@@ -73,8 +73,8 @@ func TestVerifiedNumbersDelete(t *testing.T) {
 	if r := rt.requests[0]; r.Method != "DELETE" || r.URL.Path != "/api/v1/verified-numbers/4915112345678" {
 		t.Fatalf("request %s %s", r.Method, r.URL.Path)
 	}
-	if err := c.VerifiedNumbers.Delete(context.Background(), "+4915112345678"); !errors.Is(err, ErrValidation) || rt.calls() != 1 {
-		t.Fatalf("plus: %v", err)
+	if err := c.VerifiedNumbers.Delete(context.Background(), "++4915112345678"); !errors.Is(err, ErrValidation) || rt.calls() != 1 {
+		t.Fatalf("two pluses: %v", err)
 	}
 	nf := testClient(t, script(respond(404, apiErrJSON("verified_number_not_found"))))
 	if err := nf.VerifiedNumbers.Delete(context.Background(), "4915112345678"); !errors.Is(err, ErrNotFound) {

@@ -105,8 +105,8 @@ func TestCreateValidationBeforeIO(t *testing.T) {
 	c := testClient(t, rt)
 	ctx := context.Background()
 	bad := []CreateCallParams{
-		{To: "+37255512345", ExternalUserID: "u"},
-		{To: "37255512345", From: Ptr("+37255500000"), ExternalUserID: "u"},
+		{To: "++37255512345", ExternalUserID: "u"},
+		{To: "37255512345", From: Ptr("++37255500000"), ExternalUserID: "u"},
 		{To: "123", ExternalUserID: "u"},
 	}
 	for _, p := range bad {

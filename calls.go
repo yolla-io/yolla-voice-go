@@ -13,7 +13,7 @@ const maxIdempotencyKeyLength = 128
 
 // CreateCallParams are the parameters of CallsService.Create.
 type CreateCallParams struct {
-	// To is the destination number: 4 to 15 digits, international format, no leading 0 or +.
+	// To is the destination number: 4 to 15 digits, international format, no leading 0. A leading + is dropped.
 	To string `json:"to"`
 	// From is an optional caller ID number, in the same format.
 	From *string `json:"from,omitempty"`
@@ -45,13 +45,16 @@ func (s *CallsService) Create(ctx context.Context, params CreateCallParams, opts
 	if utf8.RuneCountInString(key) > maxIdempotencyKeyLength {
 		return nil, newValidationError(fmt.Sprintf("idempotency key must be at most %d characters", maxIdempotencyKeyLength))
 	}
-	if err := validateNumber("To", params.To); err != nil {
+	if params.To, err = normalizeNumber("To", params.To); err != nil {
 		return nil, err
 	}
 	if params.From != nil {
-		if err := validateNumber("From", *params.From); err != nil {
+		// A new pointer: the caller's string stays as it was.
+		from, err := normalizeNumber("From", *params.From)
+		if err != nil {
 			return nil, err
 		}
+		params.From = &from
 	}
 	if key == "" {
 		key = newUUID()

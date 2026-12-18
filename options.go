@@ -2,7 +2,9 @@ package yollavoice
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -119,17 +121,25 @@ func newRequestConfig(opts []RequestOption) (requestConfig, error) {
 // Ptr returns a pointer to v, for optional parameters.
 func Ptr[T any](v T) *T { return &v }
 
-// validateNumber checks a phone number against the contract Destination pattern ^[1-9][0-9]{3,14}$.
-func validateNumber(field, value string) error {
-	if len(value) > 0 && value[0] == '+' {
-		return newValidationError(field + ": drop the leading +, use digits only")
-	}
-	ok := len(value) >= 4 && len(value) <= 15 && value[0] != '0'
+// normalizeNumber drops one leading + and checks the rest against the contract Destination pattern
+// ^[1-9][0-9]{3,14}$. It returns the number to send.
+func normalizeNumber(field, value string) (string, error) {
+	return checkDigits(field, strings.TrimPrefix(value, "+"), 4)
+}
+
+// normalizePhone drops one leading + and checks the rest for the verification endpoints: 7 to 15
+// digits, no leading 0. It returns the number to send.
+func normalizePhone(field, value string) (string, error) {
+	return checkDigits(field, strings.TrimPrefix(value, "+"), 7)
+}
+
+func checkDigits(field, value string, minLen int) (string, error) {
+	ok := len(value) >= minLen && len(value) <= 15 && value[0] != '0'
 	for i := 0; ok && i < len(value); i++ {
 		ok = value[i] >= '0' && value[i] <= '9'
 	}
 	if !ok {
-		return newValidationError(field + ": must be 4 to 15 digits in international format without a leading 0 or +")
+		return "", newValidationError(fmt.Sprintf("%s: must be %d to 15 digits in international format, optionally after a +, without a leading 0", field, minLen))
 	}
-	return nil
+	return value, nil
 }

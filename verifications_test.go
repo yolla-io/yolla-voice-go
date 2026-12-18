@@ -33,7 +33,7 @@ func TestListMethods(t *testing.T) {
 	if r.Method != "GET" || r.URL.Path != "/api/v1/verifications/methods" || r.URL.Query().Get("phone") != "4915112345678" {
 		t.Fatalf("request %s %s", r.Method, r.URL)
 	}
-	for _, p := range []string{"+4915112345678", "123456", "0491511234567", "49151x"} {
+	for _, p := range []string{"++4915112345678", "123456", "0491511234567", "49151x"} {
 		if _, err := c.Verifications.ListMethods(context.Background(), p); !errors.Is(err, ErrValidation) {
 			t.Errorf("%q: %v", p, err)
 		}
@@ -94,7 +94,7 @@ func TestVerificationCreateValidation(t *testing.T) {
 	rt := script(respond(201, sentJSON))
 	c := testClient(t, rt)
 	bad := []CreateVerificationParams{
-		{Phone: "+4915112345678", ExternalUserID: "u1"},
+		{Phone: "++4915112345678", ExternalUserID: "u1"},
 		{Phone: "123", ExternalUserID: "u1"},
 		{Phone: "4915112345678"},
 		{Phone: "4915112345678", ExternalUserID: strings.Repeat("u", 129)},
