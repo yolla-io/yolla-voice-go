@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - A leading `+` is dropped from phone numbers instead of being rejected with `ErrValidation`: `Calls.Create` (`To`,
   `From`), `Pricing.GetNumberPrice`, `Verifications.ListMethods` and `Create`, `VerifiedNumbers.List` (`Phone`),

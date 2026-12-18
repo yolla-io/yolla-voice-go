@@ -6,7 +6,7 @@ import (
 )
 
 func TestVersion(t *testing.T) {
-	if Version != "0.4.0" {
+	if Version != "0.4.1" {
 		t.Fatalf("Version = %q, want 0.4.0", Version)
 	}
 	semver := regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
